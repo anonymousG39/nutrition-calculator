@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="栄養計算機">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./style.css?v=3">
+  <link rel="stylesheet" href="./style.css?v=6">
   <title>栄養計算機</title>
 </head>
 <body>
@@ -20,8 +20,10 @@
     </header>
 
     <nav class="tabs" aria-label="メニュー">
-      <button class="tab active" data-page="databasePage">食品データベース</button>
-      <button class="tab" data-page="calculatorPage">栄養素計算</button>
+      <button class="tab active" data-page="databasePage">食品DB</button>
+      <button class="tab" data-page="calculatorPage">食事計算</button>
+      <button class="tab" data-page="resultPage">リザルト</button>
+      <button class="tab" data-page="historyPage">日別記録</button>
     </nav>
 
     <section id="databasePage" class="page active">
@@ -53,7 +55,36 @@
     <section id="calculatorPage" class="page">
       <section class="panel">
         <div class="section-title"><h2>今回の食事</h2><span id="mealCount" class="count">0件</span></div>
-        <p class="subnote">食品データベースから食品を追加すると、ここに合計が表示されます。</p>
+        <p class="subnote">食品データベースからの追加に加えて、未登録の食品もここから直接追加できます。</p>
+        <section class="recommend-box">
+          <h3>データベースから一食をおすすめ</h3>
+          <p class="subnote">登録済み食品を組み合わせて、設定した目安に近い一食を提案します。</p>
+          <div class="fields two">
+            <label>目安カロリー (kcal)<input id="recommendKcal" type="number" min="100" step="50" value="600"></label>
+            <label>タンパク質の目安 (g)<input id="recommendProtein" type="number" min="0" step="1" value="20"></label>
+          </div>
+          <label>予算上限 (円・任意)<input id="recommendBudget" type="number" min="0" step="10" placeholder="指定しない場合は空欄"></label>
+          <button id="recommendButton" class="primary">この条件で一食を提案</button>
+          <div id="recommendResult" class="recommend-result"><p class="empty">食品を登録して「一食を提案」を押してください</p></div>
+        </section>
+        <section class="direct-entry">
+          <h3>データベースにない食品を直接追加</h3>
+          <label>食品名<input id="directName" type="text" placeholder="例：コンビニのおにぎり"></label>
+          <label>量・単位（任意）<input id="directAmount" type="text" placeholder="例：1個 / 100g / 1人前"></label>
+          <div class="fields">
+            <label>炭水化物 (g)<input id="directCarbs" type="number" min="0" step="any" inputmode="decimal" placeholder="0"></label>
+            <label>タンパク質 (g)<input id="directProtein" type="number" min="0" step="any" inputmode="decimal" placeholder="0"></label>
+            <label>脂質 (g)<input id="directFat" type="number" min="0" step="any" inputmode="decimal" placeholder="0"></label>
+          </div>
+          <label>価格 (円・任意)<input id="directPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="未入力でもOK"></label>
+          <button id="directAddButton" class="primary">＋ 今回の食事に直接追加</button>
+          <p class="subnote direct-note">ここで追加した食品は今回の食事だけに登録され、食品データベースには保存されません。</p>
+        </section>
+        <div class="save-day-row">
+          <label>記録する日付<input id="recordDate" type="date"></label>
+          <button id="saveDayButton" class="primary">この食事を日別記録に保存</button>
+        </div>
+        <p class="subnote">同じ日に複数回保存すると、その日の合計に加算されます。</p>
         <div id="mealList" class="food-list"><p class="empty">食品データベースから追加してください</p></div>
         <button id="clearButton" class="secondary">今回の食事をすべて削除</button>
       </section>
@@ -70,7 +101,57 @@
       </section>
       <p class="note">エネルギー計算式：炭水化物4 kcal/g・タンパク質4 kcal/g・脂質9 kcal/g。食品データと食事記録はこの端末のブラウザ内に保存されます。</p>
     </section>
+
+    <section id="resultPage" class="page">
+      <section class="result-hero">
+        <p class="eyebrow">MEAL ANALYSIS / RESULT</p>
+        <h2>今回の食事のリザルト</h2>
+        <div class="result-kcal"><strong id="resultKcal">0</strong><span>kcal</span></div>
+        <p id="resultCount" class="result-caption">食品 0件</p>
+      </section>
+      <section class="panel chart-panel">
+        <div class="section-title"><h2>PFCバランス</h2><span class="count">エネルギー比</span></div>
+        <div class="pfc-layout">
+          <div class="donut" id="pfcDonut"><div class="donut-hole"><strong id="pfcTotal">0%</strong><span>合計</span></div></div>
+          <div class="legend">
+            <div><i class="dot carb"></i><span>炭水化物</span><b id="pfcCarb">0%</b></div>
+            <div><i class="dot protein"></i><span>タンパク質</span><b id="pfcProtein">0%</b></div>
+            <div><i class="dot fat"></i><span>脂質</span><b id="pfcFat">0%</b></div>
+          </div>
+        </div>
+      </section>
+      <section class="panel chart-panel">
+        <div class="section-title"><h2>栄養素の内訳</h2><span class="count">g</span></div>
+        <div id="macroBars" class="macro-bars"></div>
+      </section>
+      <section class="panel chart-panel">
+        <div class="section-title"><h2>食品別エネルギー</h2><span class="count">kcal</span></div>
+        <div id="foodCalories" class="food-calories"><p class="empty">食品を追加するとグラフが表示されます</p></div>
+      </section>
+      <section class="result-stats">
+        <div><span>食費合計</span><strong id="resultPrice">—</strong></div>
+        <div><span>食品数</span><strong id="resultFoodCount">0件</strong></div>
+        <div><span>1食品あたり平均</span><strong id="resultAverage">—</strong></div>
+      </section>
+      <p class="note">このリザルトは「今回の食事」に入力されている内容を集計しています。</p>
+    </section>
+
+    <section id="historyPage" class="page">
+      <section class="panel">
+        <div class="section-title"><h2>日ごとの推移</h2><span class="count" id="historyCount">0日分</span></div>
+        <p class="subnote">食事計算ページで保存した記録を日付ごとに集計します。</p>
+        <label>表示する項目
+          <select id="historyMetric"><option value="kcal">エネルギー (kcal)</option><option value="carbs">炭水化物 (g)</option><option value="protein">タンパク質 (g)</option><option value="fat">脂質 (g)</option></select>
+        </label>
+        <div id="historyChart" class="history-chart"><p class="empty">日別記録を保存すると折れ線グラフが表示されます</p></div>
+      </section>
+      <section class="panel">
+        <div class="section-title"><h2>保存した日別記録</h2></div>
+        <div id="historyList" class="history-list"><p class="empty">まだ記録がありません</p></div>
+      </section>
+      <p class="note">記録はこの端末のブラウザ内に保存されます。食品データベースや今回の食事リストとは別に保存されます。</p>
+    </section>
   </main>
-  <script src="./app.js?v=3"></script>
+  <script src="./app.js?v=6"></script>
 </body>
 </html>

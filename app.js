@@ -1,17 +1,19 @@
 const DB_KEY = "nutrition-calculator-food-db-v2";
 const MEAL_KEY = "nutrition-calculator-items-v1";
+const HISTORY_KEY = "nutrition-calculator-daily-history-v1";
 const $ = id => document.getElementById(id);
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
 const clean = n => Math.round((Number(n) + Number.EPSILON) * 10) / 10;
 const read = (key, fallback=[]) => { try { const v=JSON.parse(localStorage.getItem(key) || "null"); return Array.isArray(v) ? v : fallback; } catch { return fallback; } };
+let history = read(HISTORY_KEY);
 let foods = read(DB_KEY).map(f => ({...f, unit:f.unit || "g", values:Array.isArray(f.values)?f.values.map(v=>Number(v)||0):[0,0,0]}));
 let meals = read(MEAL_KEY).map(x => ({
   id:x.id || uid(), foodId:x.foodId || null, name:x.name || "食材",
-  amount:x.amount ?? null, unit:x.unit || "g", price:x.price ?? null,
+  amount:x.amount ?? null, amountText:x.amountText || "", unit:x.unit || "g", price:x.price ?? null,
   values:Array.isArray(x.values) ? x.values.map(v=>Number(v)||0) : [0,0,0]
 }));
 function persist() {
-  try { localStorage.setItem(DB_KEY, JSON.stringify(foods)); localStorage.setItem(MEAL_KEY, JSON.stringify(meals)); }
+  try { localStorage.setItem(DB_KEY, JSON.stringify(foods)); localStorage.setItem(MEAL_KEY, JSON.stringify(meals)); localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); }
   catch { alert("端末に保存できませんでした。ブラウザの設定や空き容量を確認してください。"); }
 }
 function val(id) { const v=$(id).value.trim(); return v === "" ? NaN : Number(v); }
@@ -52,11 +54,116 @@ function addToMeal(id) {
   meals.push({id:uid(),foodId:f.id,name:f.name,amount,unit:f.unit||"g",price:clean(f.price*ratio),values:f.values.map(v=>clean(v*ratio))});
   persist(); render(); showPage("calculatorPage");
 }
+function addDirectMeal() {
+  const name=$("directName").value.trim();
+  const amountText=$("directAmount").value.trim();
+  const values=["directCarbs","directProtein","directFat"].map(nutrientVal);
+  const priceText=$("directPrice").value.trim();
+  const price=priceText==="" ? null : Number(priceText);
+  if(!name) return alert("食品名を入力してください。");
+  if(values.some(v=>!Number.isFinite(v)||v<0)) return alert("栄養素は0以上の数値で入力してください。");
+  if(price!==null&&(!Number.isFinite(price)||price<0)) return alert("価格は0以上で入力してください。");
+  meals.push({id:uid(),foodId:null,name,amount:null,amountText,unit:"",price,values});
+  persist();
+  ["directName","directAmount","directCarbs","directProtein","directFat","directPrice"].forEach(id=>$(id).value="");
+  render();
+}
 function removeMeal(id) { meals=meals.filter(m=>m.id!==id); persist(); render(); }
 function clearMeal() {
   if(!meals.length) return;
   if(!confirm("今回の食事の記録をすべて削除しますか？食品データベースは残ります。")) return;
   meals=[]; persist(); render();
+}
+function todayLocal() {
+  const d=new Date(); const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),day=String(d.getDate()).padStart(2,"0");
+  return `${y}-${m}-${day}`;
+}
+function mealTotals(items) {
+  const values=[0,0,0]; let price=0,hasPrice=false;
+  items.forEach(m=>{m.values.forEach((v,i)=>values[i]+=Number(v)||0);if(m.price!==null&&Number.isFinite(Number(m.price))){price+=Number(m.price);hasPrice=true;}});
+  const kcal=values[0]*4+values[1]*4+values[2]*9;
+  return {carbs:clean(values[0]),protein:clean(values[1]),fat:clean(values[2]),kcal:clean(kcal),price:hasPrice?clean(price):null};
+}
+function saveDailyRecord() {
+  if(!meals.length) return alert("今回の食事に食品を追加してから保存してください。");
+  const date=$("recordDate").value || todayLocal();
+  const totals=mealTotals(meals);
+  let day=history.find(x=>x.date===date);
+  if(!day){day={date,meals:[]};history.push(day);}
+  day.meals.push({id:uid(),savedAt:new Date().toISOString(),items:JSON.parse(JSON.stringify(meals)),totals});
+  history.sort((a,b)=>a.date.localeCompare(b.date)); persist(); renderHistory();
+  alert(`${date}の日別記録に保存しました。`);
+}
+function dailyTotals(day) {
+  const out={kcal:0,carbs:0,protein:0,fat:0,price:0,hasPrice:false,mealCount:0};
+  (day.meals||[]).forEach(m=>{const t=m.totals||mealTotals(m.items||[]);["kcal","carbs","protein","fat"].forEach(k=>out[k]+=Number(t[k])||0);if(t.price!==null&&t.price!==undefined){out.price+=Number(t.price)||0;out.hasPrice=true;}out.mealCount++;});
+  Object.keys(out).forEach(k=>{if(["kcal","carbs","protein","fat","price"].includes(k))out[k]=clean(out[k]);});
+  return out;
+}
+function deleteHistoryDay(date) {
+  if(!confirm(`${date}の記録をすべて削除しますか？`)) return;
+  history=history.filter(x=>x.date!==date);persist();renderHistory();
+}
+function renderHistory() {
+  const days=[...history].sort((a,b)=>a.date.localeCompare(b.date));
+  $("historyCount").textContent=days.length+"日分";
+  const host=$("historyList");host.replaceChildren();
+  if(!days.length){const p=document.createElement("p");p.className="empty";p.textContent="まだ記録がありません";host.append(p);}
+  [...days].reverse().forEach(day=>{
+    const t=dailyTotals(day),card=document.createElement("article");card.className="history-card";
+    const top=document.createElement("div");top.className="food-top";
+    const name=document.createElement("strong");name.textContent=day.date;
+    const del=makeButton("削除","delete",()=>deleteHistoryDay(day.date));top.append(name,del);
+    const kcal=document.createElement("div");kcal.className="history-kcal";kcal.textContent=`${t.kcal.toLocaleString("ja-JP")} kcal ・ ${t.mealCount}食分`;
+    const macros=document.createElement("p");macros.className="food-meta";macros.textContent=`炭水化物 ${t.carbs}g ／ タンパク質 ${t.protein}g ／ 脂質 ${t.fat}g`;
+    const cost=document.createElement("p");cost.className="food-meta";cost.textContent=t.hasPrice?`価格記録分 ${Math.round(t.price).toLocaleString("ja-JP")}円`:"価格データなし";
+    card.append(top,kcal,macros,cost);host.append(card);
+  });
+  renderHistoryChart();
+}
+function renderHistoryChart() {
+  const host=$("historyChart");host.replaceChildren();
+  const days=[...history].sort((a,b)=>a.date.localeCompare(b.date)).slice(-30);
+  if(!days.length){const p=document.createElement("p");p.className="empty";p.textContent="日別記録を保存すると折れ線グラフが表示されます";host.append(p);return;}
+  const metric=$("historyMetric").value||"kcal",labels={kcal:"エネルギー",carbs:"炭水化物",protein:"タンパク質",fat:"脂質"},unit=metric==="kcal"?"kcal":"g";
+  const vals=days.map(d=>dailyTotals(d)[metric]);
+  const W=340,H=210,L=43,R=12,T=16,B=38,plotW=W-L-R,plotH=H-T-B,max=Math.max(...vals,1)*1.15;
+  const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.setAttribute("role","img");svg.setAttribute("aria-label",`${labels[metric]}の日別推移`);
+  const make=(tag,attrs,text)=>{const e=document.createElementNS(ns,tag);Object.entries(attrs||{}).forEach(([k,v])=>e.setAttribute(k,v));if(text!==undefined)e.textContent=text;svg.append(e);return e;};
+  for(let i=0;i<=4;i++){const y=T+plotH*i/4,v=max*(1-i/4);make("line",{x1:L,y1:y,x2:W-R,y2:y,stroke:"#e7ece6","stroke-width":1});make("text",{x:L-7,y:y+4,"text-anchor":"end",fill:"#899289","font-size":9},String(Math.round(v)));}
+  const pts=vals.map((v,i)=>[L+(days.length===1?plotW/2:i*plotW/(days.length-1)),T+plotH-(v/max)*plotH]);
+  if(pts.length>1)make("polyline",{points:pts.map(p=>p.join(",")).join(" "),fill:"none",stroke:"#28784c","stroke-width":2.5,"stroke-linecap":"round","stroke-linejoin":"round"});
+  pts.forEach((pt,i)=>{make("circle",{cx:pt[0],cy:pt[1],r:3.5,fill:"#28784c"});if(days.length<=10||i===0||i===days.length-1||i%Math.ceil(days.length/5)===0){const d=days[i].date.slice(5).replace("-","/");make("text",{x:pt[0],y:H-13,"text-anchor":"middle",fill:"#788078","font-size":9},d);}});
+  const title=document.createElement("p");title.className="chart-unit";title.textContent=`${labels[metric]}（${unit}）・直近${days.length}日分`;
+  host.append(title,svg);
+}
+function recommendMeal() {
+  if(foods.length<2) return alert("おすすめを作るには、食品データベースに2種類以上登録してください。");
+  const targetKcal=Number($("recommendKcal").value),targetProtein=Number($("recommendProtein").value),budgetText=$("recommendBudget").value.trim(),budget=budgetText===""?null:Number(budgetText);
+  if(!Number.isFinite(targetKcal)||targetKcal<=0||!Number.isFinite(targetProtein)||targetProtein<0||(budget!==null&&(!Number.isFinite(budget)||budget<0)))return alert("目安の数値を確認してください。");
+  const candidates=foods.map(f=>({...f,unit:f.unit||"g",kcal:(Number(f.values[0])||0)*4+(Number(f.values[1])||0)*4+(Number(f.values[2])||0)*9})).filter(f=>f.kcal>0&&f.amount>0);
+  if(candidates.length<2)return alert("栄養素と基準量が登録された食品が2種類以上必要です。");
+  let best=null,bestScore=Infinity;
+  // Randomized search across combinations and half-serving increments.
+  for(let trial=0;trial<3500;trial++){
+    const shuffled=[...candidates].sort(()=>Math.random()-.5),count=2+Math.floor(Math.random()*Math.min(4,shuffled.length-1));
+    const chosen=shuffled.slice(0,count);let items=[],kcal=0,protein=0,cost=0,hasCost=true;
+    chosen.forEach(f=>{const servings=[0.5,1,1.5,2][Math.floor(Math.random()*4)],ratio=servings;const vals=f.values.map(v=>clean((Number(v)||0)*ratio));const c=f.price===null||f.price===undefined?null:Number(f.price)*ratio;if(c===null||!Number.isFinite(c))hasCost=false;else cost+=c;kcal+=(vals[0]*4+vals[1]*4+vals[2]*9);protein+=vals[1];items.push({food:f,servings,values:vals,price:c});});
+    const calorieError=Math.abs(kcal-targetKcal)/Math.max(targetKcal,1);
+    const proteinError=targetProtein===0?0:Math.max(0,targetProtein-protein)/Math.max(targetProtein,1)+Math.max(0,protein-targetProtein*1.8)/Math.max(targetProtein,1)*.35;
+    const budgetPenalty=budget===null||!hasCost?0:Math.max(0,cost-budget)/Math.max(budget,100)*1.5;
+    const score=calorieError*1.25+proteinError*.8+budgetPenalty+(count===2?.04:0);
+    if(score<bestScore){bestScore=score;best={items,kcal,protein,cost,hasCost};}
+  }
+  const host=$("recommendResult");host.replaceChildren();
+  if(!best){const p=document.createElement("p");p.className="empty";p.textContent="条件に合う組み合わせを作れませんでした";host.append(p);return;}
+  const title=document.createElement("p");title.className="recommend-summary";title.textContent=`提案：${clean(best.kcal)} kcal ／ タンパク質 ${clean(best.protein)} g ／ ${best.hasCost?Math.round(best.cost).toLocaleString("ja-JP")+"円":"価格未登録を含む"}`;host.append(title);
+  best.items.forEach(item=>{const row=document.createElement("div");row.className="recommend-item";const n=document.createElement("strong");n.textContent=item.food.name;const detail=document.createElement("span");detail.textContent=`${item.servings} × ${item.food.amount}${item.food.unit} ・ ${item.values[0]}g / ${item.values[1]}g / ${item.values[2]}g`;row.append(n,detail);host.append(row);});
+  host.append(makeButton("この組み合わせを今回の食事に追加","add-recommend",()=>{
+    best.items.forEach(item=>{const f=item.food,ratio=item.servings;meals.push({id:uid(),foodId:f.id,name:f.name,amount:clean(f.amount*ratio),unit:f.unit,price:f.price===null||f.price===undefined?null:clean(Number(f.price)*ratio),values:item.values});});
+    persist();render();showPage("calculatorPage");
+  }));
+  const note=document.createElement("p");note.className="food-meta";note.textContent="登録された炭水化物・タンパク質・脂質・価格を使った組み合わせ案です。ビタミンやミネラルなど、未登録の栄養素は判定できません。";host.append(note);
 }
 function makeButton(text,cls,handler) { const b=document.createElement("button"); b.textContent=text; b.className=cls; b.addEventListener("click",handler); return b; }
 function renderDatabase() {
@@ -88,7 +195,7 @@ function renderMeals() {
   meals.forEach(m=>{
     const card=document.createElement("article"); card.className="food"; const top=document.createElement("div"); top.className="food-top";
     const name=document.createElement("span"); name.className="food-name"; name.textContent=m.name; top.append(name,makeButton("削除","delete",()=>removeMeal(m.id)));
-    const meta=document.createElement("p"); meta.className="food-meta"; meta.textContent=`${m.amount===null?"旧記録":m.amount+(m.unit||"g")} ・ ${m.price===null?"価格未登録":clean(m.price)+"円"}`;
+    const meta=document.createElement("p"); meta.className="food-meta"; const amountLabel=m.amountText || (m.amount===null?"量未登録":m.amount+(m.unit||"g")); meta.textContent=`${amountLabel} ・ ${m.price===null?"価格未登録":clean(m.price)+"円"}`;
     const vals=document.createElement("div"); vals.className="food-values";
     ["炭水化物","タンパク質","脂質"].forEach((label,i)=>{ const cell=document.createElement("div"); cell.append(document.createTextNode(label)); const b=document.createElement("b"); b.textContent=Number(m.values[i]||0).toFixed(1)+"g"; cell.append(b); vals.append(cell); });
     card.append(top,meta,vals); list.append(card);
@@ -103,13 +210,60 @@ function renderSummary() {
   $("carbKcal").textContent=clean(totals[0]*4)+" kcal"; $("proteinKcal").textContent=clean(totals[1]*4)+" kcal"; $("fatKcal").textContent=clean(totals[2]*9)+" kcal";
   $("totalPrice").textContent=hasPrice?Math.round(price).toLocaleString("ja-JP")+"円":"—";
 }
+function renderResult() {
+  const totals=[0,0,0]; let price=0; let hasPrice=false;
+  const rows=meals.map(m=>{
+    const c=Number(m.values[0])||0, p=Number(m.values[1])||0, f=Number(m.values[2])||0;
+    const kcal=c*4+p*4+f*9;
+    totals[0]+=c; totals[1]+=p; totals[2]+=f;
+    if(m.price!==null && Number.isFinite(Number(m.price))) { price+=Number(m.price); hasPrice=true; }
+    return {name:m.name,kcal};
+  });
+  const energy=[totals[0]*4,totals[1]*4,totals[2]*9];
+  const kcal=energy.reduce((a,b)=>a+b,0);
+  const pct=energy.map(v=>kcal>0?Math.round(v/kcal*100):0);
+  // Make the displayed percentages add to exactly 100 when there is energy.
+  if(kcal>0) pct[2]=100-pct[0]-pct[1];
+  $("resultKcal").textContent=clean(kcal).toLocaleString("ja-JP");
+  $("resultCount").textContent=`食品 ${meals.length}件`;
+  $("resultFoodCount").textContent=meals.length+"件";
+  $("pfcTotal").textContent=kcal>0?"100%":"0%";
+  ["pfcCarb","pfcProtein","pfcFat"].forEach((id,i)=>$(id).textContent=pct[i]+"%");
+  const a=pct[0]*3.6, b=(pct[0]+pct[1])*3.6;
+  $("pfcDonut").style.background=kcal>0?`conic-gradient(#e5a34d 0deg ${a}deg,#4c9bd6 ${a}deg ${b}deg,#65b88a ${b}deg 360deg)`:"conic-gradient(#e8ece7 0deg 360deg)";
+  const macroHost=$("macroBars"); macroHost.replaceChildren();
+  const macroNames=["炭水化物","タンパク質","脂質"], macroColors=["#e5a34d","#4c9bd6","#65b88a"], maxMacro=Math.max(...totals,1);
+  totals.forEach((v,i)=>{
+    const row=document.createElement("div"); row.className="macro-row";
+    const label=document.createElement("span"); label.textContent=macroNames[i];
+    const track=document.createElement("div"); track.className="macro-track";
+    const fill=document.createElement("div"); fill.className="macro-fill"; fill.style.width=(v/maxMacro*100)+"%"; fill.style.background=macroColors[i]; track.append(fill);
+    const value=document.createElement("strong"); value.textContent=clean(v).toFixed(1)+"g";
+    row.append(label,track,value); macroHost.append(row);
+  });
+  const foodHost=$("foodCalories"); foodHost.replaceChildren();
+  if(!rows.length) { const p=document.createElement("p"); p.className="empty"; p.textContent="食品を追加するとグラフが表示されます"; foodHost.append(p); }
+  const maxFood=Math.max(...rows.map(x=>x.kcal),1);
+  rows.sort((x,y)=>y.kcal-x.kcal).forEach(item=>{
+    const row=document.createElement("div"); row.className="calorie-row";
+    const name=document.createElement("span"); name.className="calorie-name"; name.textContent=item.name;
+    const track=document.createElement("div"); track.className="calorie-track";
+    const fill=document.createElement("div"); fill.className="calorie-fill"; fill.style.width=(item.kcal/maxFood*100)+"%"; track.append(fill);
+    const value=document.createElement("strong"); value.textContent=clean(item.kcal)+" kcal";
+    row.append(name,track,value); foodHost.append(row);
+  });
+  $("resultPrice").textContent=hasPrice?Math.round(price).toLocaleString("ja-JP")+"円":"—";
+  $("resultAverage").textContent=meals.length?clean(kcal/meals.length).toLocaleString("ja-JP")+" kcal":"—";
+}
 function showPage(id) {
   document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===id));
   document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.page===id));
   window.scrollTo({top:0,behavior:"instant"});
 }
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.page)));
-function render(){renderDatabase();renderMeals();renderSummary();}
-$("saveFoodButton").addEventListener("click",saveFood); $("clearButton").addEventListener("click",clearMeal); $("searchFood").addEventListener("input",renderDatabase);
-render();
-if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(console.error));
+function render(){renderDatabase();renderMeals();renderSummary();renderResult();}
+$("saveFoodButton").addEventListener("click",saveFood); $("directAddButton").addEventListener("click",addDirectMeal); $("clearButton").addEventListener("click",clearMeal); $("searchFood").addEventListener("input",renderDatabase);
+$("recommendButton").addEventListener("click",recommendMeal); $("saveDayButton").addEventListener("click",saveDailyRecord); $("historyMetric").addEventListener("change",renderHistoryChart);
+$("recordDate").value=todayLocal();
+render(); renderHistory();
+if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=6",{updateViaCache:"none"}).catch(console.error));
