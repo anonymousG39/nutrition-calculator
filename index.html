@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f5f8f4">
+  <meta name="theme-color" content="#f2f6f8">
   <meta name="description" content="食品の栄養素と価格を記録して、食事の栄養を計算するアプリ">
   <title>栄養素計算</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
   <header class="app-header">
@@ -45,8 +45,8 @@
       </section>
       <section class="panel"><div class="section-heading"><h2>追加した食品</h2><button class="text-button" id="clearButton">食事をクリア</button></div><div id="mealList"></div></section>
       <section class="panel"><p class="eyebrow">MEAL SUGGESTION</p><h2>おすすめの食事</h2><p class="muted">食品データベースから、目安に近い組み合わせを提案するよ。</p>
-        <div class="form-grid"><label>目標エネルギー (kcal)<input id="recommendKcal" type="number" min="1" value="600" inputmode="numeric"></label><label>タンパク質目標 (g)<input id="recommendProtein" type="number" min="0" value="20" inputmode="decimal"></label><label class="full">予算 (円・任意)<input id="recommendBudget" type="number" min="0" placeholder="指定しない場合は空欄" inputmode="numeric"></label></div>
-        <button class="secondary wide" id="recommendButton">食事を提案する</button><div id="recommendResult" class="recommend-result"></div>
+        <div class="form-grid"><label>目標エネルギー (kcal)<input id="recommendKcal" type="number" min="1" value="600" inputmode="numeric"></label><label>タンパク質目標 (g)<input id="recommendProtein" type="number" min="0" value="20" inputmode="decimal"></label><label class="full">予算上限 (円・任意)<input id="recommendBudget" type="number" min="0" placeholder="指定しない場合は空欄" inputmode="numeric"></label></div>
+        <div class="recommend-actions"><button class="primary" id="recommendCheapestButton">最安値で提案</button><button class="secondary" id="recommendRandomButton">ランダムで提案</button></div><p class="muted">最安値は目標に近い組み合わせのうち、価格が低いものを優先。ランダムは登録食品から組み合わせを抽選するよ。</p><div id="recommendResult" class="recommend-result" aria-live="polite"></div>
       </section>
     </section>
 
@@ -58,6 +58,7 @@
         <button class="primary wide" id="saveFoodButton">食品を登録</button>
       </section>
       <section class="panel"><div class="section-heading"><h2>登録済み食品</h2><span class="count" id="dbListCount">0件</span></div><label>食品を検索<input id="searchFood" type="search" placeholder="食品名で検索"></label><div id="databaseList"></div></section>
+      <section class="panel share-panel"><p class="eyebrow">DATABASE SHARE</p><h2>食品データを共有</h2><p class="muted">食品データだけを書き出して友達に渡せるよ。食事内容や日別記録は含まれません。</p><div class="share-actions"><button class="primary" id="exportFoodsButton">食品データを書き出す</button><button class="secondary" id="importFoodsButton">友達のデータを読み込む</button></div><label>読み込み方法<select id="importMode"><option value="merge">既存データに追加（重複はスキップ）</option><option value="replace">既存データを置き換える</option></select></label><input id="foodImportFile" type="file" accept=".json,application/json" hidden><p class="food-meta">追加モードでは食品名・基準量・単位が一致するものを重複として扱います。</p><div id="shareStatus" class="share-status" aria-live="polite"></div></section>
     </section>
 
     <section class="page" id="foodPickerPage">
@@ -82,6 +83,6 @@
     </section>
   </main>
   <footer>栄養素計算 · データはこの端末のブラウザに保存されます</footer>
-  <script src="app.js?v=8" defer></script>
+  <script src="app.js?v=9" defer></script>
 </body>
 </html>
