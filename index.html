@@ -15,31 +15,36 @@
 <body>
   <main class="app">
     <header>
-      <div>
-        <p class="eyebrow">NUTRITION TRACKER</p>
-        <h1>栄養計算機</h1>
-      </div>
+      <div><p class="eyebrow">NUTRITION TRACKER</p><h1>栄養計算機</h1></div>
       <span class="offline" id="connection">オフライン対応</span>
     </header>
 
     <section class="panel">
-      <h2>食材を追加</h2>
-      <label>食材名<input id="foodName" type="text" placeholder="例：鮭おにぎり"></label>
-      <div class="fields">
-        <label>炭水化物 (g)<input id="carbs" type="number" min="0" step="0.1" inputmode="decimal" placeholder="0"></label>
-        <label>タンパク質 (g)<input id="protein" type="number" min="0" step="0.1" inputmode="decimal" placeholder="0"></label>
-        <label>脂質 (g)<input id="fat" type="number" min="0" step="0.1" inputmode="decimal" placeholder="0"></label>
+      <div class="section-title"><h2>食品データベースに登録</h2><span class="count" id="dbCount">0件</span></div>
+      <p class="subnote">食品の基準量・価格・栄養素を登録しておくと、食事に何度でも追加できます。</p>
+      <label>食品名<input id="dbName" type="text" placeholder="例：納豆"></label>
+      <div class="fields two">
+        <label>基準量 (g)<input id="dbAmount" type="number" min="0.1" step="0.1" inputmode="decimal" placeholder="45"></label>
+        <label>価格 (円)<input id="dbPrice" type="number" min="0" step="1" inputmode="decimal" placeholder="98"></label>
       </div>
-      <button id="addButton" class="primary">＋ 食材を追加</button>
+      <div class="fields">
+        <label>炭水化物 (g)<input id="dbCarbs" type="number" min="0" step="0.1" inputmode="decimal" placeholder="5.4"></label>
+        <label>タンパク質 (g)<input id="dbProtein" type="number" min="0" step="0.1" inputmode="decimal" placeholder="7.4"></label>
+        <label>脂質 (g)<input id="dbFat" type="number" min="0" step="0.1" inputmode="decimal" placeholder="4.5"></label>
+      </div>
+      <button id="saveFoodButton" class="primary">＋ 食品を登録</button>
     </section>
 
     <section class="panel">
-      <div class="section-title">
-        <h2>追加済み食材</h2><span id="count" class="count">0件</span>
-      </div>
-      <div id="foodList" class="food-list">
-        <p class="empty">まだ食材がありません</p>
-      </div>
+      <div class="section-title"><h2>登録済み食品</h2><span class="count" id="dbListCount">0件</span></div>
+      <input id="searchFood" type="search" placeholder="食品名で検索">
+      <div id="databaseList" class="food-list"><p class="empty">食品がまだ登録されていません</p></div>
+    </section>
+
+    <section class="panel">
+      <div class="section-title"><h2>今回の食事</h2><span id="mealCount" class="count">0件</span></div>
+      <div id="mealList" class="food-list"><p class="empty">食品データベースから追加してください</p></div>
+      <button id="clearButton" class="secondary">今回の食事をすべて削除</button>
     </section>
 
     <section class="summary">
@@ -50,10 +55,10 @@
         <div><span>タンパク質</span><strong id="totalProtein">0.0 g</strong><small id="proteinKcal">0 kcal</small></div>
         <div><span>脂質</span><strong id="totalFat">0.0 g</strong><small id="fatKcal">0 kcal</small></div>
       </div>
-      <button id="clearButton" class="secondary">すべて削除</button>
+      <div class="price-total"><span>食費合計</span><strong id="totalPrice">0円</strong></div>
     </section>
 
-    <p class="note">計算式：炭水化物4 kcal/g・タンパク質4 kcal/g・脂質9 kcal/g。食品表示のカロリーとは丸めや食物繊維などにより差が出る場合があります。データはこの端末のブラウザ内に保存されます。</p>
+    <p class="note">栄養素は登録した基準量に対する値です。食事への追加量に応じて比例計算します。エネルギー計算式：炭水化物4 kcal/g・タンパク質4 kcal/g・脂質9 kcal/g。価格は手入力した購入価格を基準に計算します。データはこの端末のブラウザ内に保存されます。</p>
   </main>
   <script src="./app.js"></script>
 </body>
