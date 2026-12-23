@@ -7,6 +7,7 @@ const clean = n => Math.round((Number(n) + Number.EPSILON) * 10) / 10;
 const read = (key, fallback=[]) => { try { const v=JSON.parse(localStorage.getItem(key) || "null"); return Array.isArray(v) ? v : fallback; } catch { return fallback; } };
 let history = read(HISTORY_KEY);
 let foods = read(DB_KEY).map(f => ({...f, unit:f.unit || "g", values:Array.isArray(f.values)?f.values.map(v=>Number(v)||0):[0,0,0]}));
+let selectedFoodIds = new Set();
 let meals = read(MEAL_KEY).map(x => ({
   id:x.id || uid(), foodId:x.foodId || null, name:x.name || "食材",
   amount:x.amount ?? null, amountText:x.amountText || "", unit:x.unit || "g", price:x.price ?? null,
@@ -189,6 +190,69 @@ function renderDatabase() {
     card.append(top,meta,vals,addrow); list.append(card);
   });
 }
+function pickerFilteredFoods() {
+  const q=$("pickerSearch").value.trim().toLocaleLowerCase();
+  const unit=$("pickerUnit").value;
+  const maxText=$("pickerMaxPrice").value.trim(), maxPrice=maxText===""?null:Number(maxText);
+  const minText=$("pickerMinProtein").value.trim(), minProtein=minText===""?null:Number(minText);
+  const sort=$("pickerSort").value;
+  const list=foods.filter(f=>{
+    if(q&&!f.name.toLocaleLowerCase().includes(q)) return false;
+    if(unit&&(f.unit||"g")!==unit) return false;
+    if(maxPrice!==null&&Number(f.price)>maxPrice) return false;
+    if(minProtein!==null&&Number(f.values?.[1]||0)<minProtein) return false;
+    return true;
+  });
+  list.sort((a,b)=>{
+    if(sort==="price") return Number(a.price)-Number(b.price);
+    if(sort==="protein") return Number(b.values?.[1]||0)-Number(a.values?.[1]||0);
+    if(sort==="kcal") return ((b.values?.[0]||0)*4+(b.values?.[1]||0)*4+(b.values?.[2]||0)*9)-((a.values?.[0]||0)*4+(a.values?.[1]||0)*4+(a.values?.[2]||0)*9);
+    return a.name.localeCompare(b.name,"ja");
+  });
+  return list;
+}
+function renderFoodPicker() {
+  const unitSelect=$("pickerUnit"), currentUnit=unitSelect.value;
+  const units=[...new Set(foods.map(f=>f.unit||"g"))].sort((a,b)=>a.localeCompare(b,"ja"));
+  unitSelect.replaceChildren(new Option("すべて",""));
+  units.forEach(unit=>unitSelect.add(new Option(unit,unit)));
+  if(units.includes(currentUnit)) unitSelect.value=currentUnit;
+  const list=$("pickerList");list.replaceChildren();
+  const found=pickerFilteredFoods();
+  $("pickerSelectedCount").textContent=selectedFoodIds.size+"件選択中";
+  if(!found.length){const p=document.createElement("p");p.className="empty";p.textContent=foods.length?"条件に一致する食品がありません":"食品データベースに食品を登録してください";list.append(p);return;}
+  found.forEach(f=>{
+    const card=document.createElement("article");card.className="food picker-food";
+    const top=document.createElement("div");top.className="picker-food-top";
+    const label=document.createElement("label");label.className="picker-check";
+    const check=document.createElement("input");check.type="checkbox";check.checked=selectedFoodIds.has(f.id);check.addEventListener("change",()=>{if(check.checked)selectedFoodIds.add(f.id);else selectedFoodIds.delete(f.id);$("pickerSelectedCount").textContent=selectedFoodIds.size+"件選択中";});
+    const name=document.createElement("strong");name.textContent=f.name;label.append(check,name);
+    const kcal=clean((f.values[0]*4)+(f.values[1]*4)+(f.values[2]*9));
+    const meta=document.createElement("span");meta.className="food-meta";meta.textContent=`${f.amount}${f.unit||"g"} ・ ${Math.round(Number(f.price)||0)}円 ・ ${kcal} kcal`;
+    top.append(label,meta);
+    const amountLabel=document.createElement("label");amountLabel.className="picker-amount";amountLabel.textContent=`追加量 (${f.unit||"g"})`;
+    const amount=document.createElement("input");amount.type="number";amount.min="0.001";amount.step="any";amount.inputMode="decimal";amount.value=f.amount;amount.id="picker-amount-"+f.id;amountLabel.append(amount);
+    const values=document.createElement("p");values.className="food-meta";values.textContent=`炭水化物 ${f.values[0]}g ／ タンパク質 ${f.values[1]}g ／ 脂質 ${f.values[2]}g（基準量あたり）`;
+    card.append(top,amountLabel,values);list.append(card);
+  });
+}
+function addSelectedFoods() {
+  const selected=foods.filter(f=>selectedFoodIds.has(f.id));
+  if(!selected.length) return alert("追加する食品を選択してください。");
+  for(const f of selected){
+    const field=$("picker-amount-"+f.id);
+    const amount=field?Number(field.value):Number(f.amount);
+    if(!Number.isFinite(amount)||amount<=0) return alert(`${f.name}の追加量を確認してください。`);
+  }
+  selected.forEach(f=>{
+    const amount=Number($("picker-amount-"+f.id)?.value||f.amount),ratio=amount/f.amount;
+    meals.push({id:uid(),foodId:f.id,name:f.name,amount,unit:f.unit||"g",price:clean(Number(f.price)*ratio),values:f.values.map(v=>clean(v*ratio))});
+  });
+  selectedFoodIds.clear();persist();render();showPage("calculatorPage");
+}
+function resetPickerFilters(){
+  $("pickerSearch").value="";$("pickerUnit").value="";$("pickerMaxPrice").value="";$("pickerMinProtein").value="";$("pickerSort").value="name";renderFoodPicker();
+}
 function renderMeals() {
   $("mealCount").textContent=meals.length+"件"; const list=$("mealList"); list.replaceChildren();
   if(!meals.length) { const p=document.createElement("p"); p.className="empty"; p.textContent="食品データベースから追加してください"; list.append(p); }
@@ -257,6 +321,7 @@ function renderResult() {
 }
 function showPage(id) {
   document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===id));
+  if(id==="foodPickerPage") renderFoodPicker();
   document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.page===id));
   window.scrollTo({top:0,behavior:"instant"});
 }
@@ -264,6 +329,12 @@ document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>show
 function render(){renderDatabase();renderMeals();renderSummary();renderResult();}
 $("saveFoodButton").addEventListener("click",saveFood); $("directAddButton").addEventListener("click",addDirectMeal); $("clearButton").addEventListener("click",clearMeal); $("searchFood").addEventListener("input",renderDatabase);
 $("recommendButton").addEventListener("click",recommendMeal); $("saveDayButton").addEventListener("click",saveDailyRecord); $("historyMetric").addEventListener("change",renderHistoryChart);
+$("openFoodPicker").addEventListener("click",()=>showPage("foodPickerPage"));
+$("closeFoodPicker").addEventListener("click",()=>showPage("calculatorPage"));
+$("addSelectedFoods").addEventListener("click",addSelectedFoods);
+["pickerSearch","pickerUnit","pickerMaxPrice","pickerMinProtein","pickerSort"].forEach(id=>$(id).addEventListener(id==="pickerSearch"||id.includes("Price")||id.includes("Protein")?"input":"change",renderFoodPicker));
+$("pickerSelectVisible").addEventListener("click",()=>{pickerFilteredFoods().forEach(f=>selectedFoodIds.add(f.id));renderFoodPicker();});
+$("pickerClearFilters").addEventListener("click",resetPickerFilters);
 $("recordDate").value=todayLocal();
 render(); renderHistory();
 if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=6",{updateViaCache:"none"}).catch(console.error));

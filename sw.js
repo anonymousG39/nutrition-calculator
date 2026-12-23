@@ -1,5 +1,5 @@
-const CACHE_NAME = "nutrition-calculator-v6";
-const FILES = ["./", "./index.html", "./style.css?v=6", "./app.js?v=6", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
+const CACHE_NAME = "nutrition-calculator-v7";
+const FILES = ["./", "./index.html", "./style.css?v=7", "./app.js?v=7", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(FILES)));
   self.skipWaiting();

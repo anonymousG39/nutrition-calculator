@@ -100,3 +100,19 @@ button { border:0; border-radius:11px; padding:12px 14px; font:inherit; font-siz
 .history-card .food-meta { margin:4px 0 0; }
 select { display:block; width:100%; margin-top:7px; padding:12px 11px; border:1px solid var(--line); border-radius:10px; background:#fbfcfa; color:var(--ink); font:inherit; font-size:16px; }
 @media(max-width:380px){.recommend-item{display:block}.recommend-item span{display:block;text-align:left;margin-top:4px}.tabs{gap:5px}.tab{font-size:12px;padding:12px 4px}}
+
+
+/* v7 multi-select food picker */
+.picker-open { margin:10px 0 14px; }
+.picker-filters { margin:12px 0; }
+.picker-actions { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 14px; }
+.picker-actions button { flex:1; }
+.picker-food { padding:12px; }
+.picker-food-top { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; }
+.picker-check { display:flex; align-items:center; gap:9px; min-width:0; color:var(--ink); font-size:14px; }
+.picker-check input { width:20px; height:20px; margin:0; accent-color:var(--green); flex-shrink:0; }
+.picker-food-top .food-meta { margin:0; text-align:right; flex-shrink:0; }
+.picker-amount { display:grid; grid-template-columns:1fr 110px; align-items:center; gap:10px; }
+.picker-amount input { margin:0; }
+.picker-add { margin-top:14px; }
+@media(max-width:380px){.picker-food-top{align-items:flex-start;flex-direction:column}.picker-food-top .food-meta{text-align:left}.picker-amount{grid-template-columns:1fr 100px}}
