@@ -46,3 +46,9 @@ button { border:0; border-radius:11px; padding:12px 14px; font:inherit; font-siz
 .price-total strong { color:var(--green); font-size:20px; }
 .note { color:var(--muted); font-size:11px; line-height:1.7; padding:0 3px; }
 @media(max-width:360px) { .fields {gap:5px;} .fields input {font-size:14px;} .totals div {gap:5px;} }
+.tabs { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 14px; }
+.tab { background:#e9eee8; color:#5e695f; padding:13px 8px; }
+.tab.active { background:var(--green); color:white; }
+.page { display:none; }
+.page.active { display:block; }
+#dbPrice { margin-bottom:0; }
