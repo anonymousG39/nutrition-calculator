@@ -3,174 +3,85 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f5f7f4">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="栄養計算機">
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="apple-touch-icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./style.css?v=7">
-  <title>栄養計算機</title>
+  <meta name="theme-color" content="#f5f8f4">
+  <meta name="description" content="食品の栄養素と価格を記録して、食事の栄養を計算するアプリ">
+  <title>栄養素計算</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
-  <main class="app">
-    <header>
-      <div><p class="eyebrow">NUTRITION TRACKER</p><h1>栄養計算機</h1></div>
-      <span class="offline" id="connection">オフライン対応</span>
-    </header>
-
-    <nav class="tabs" aria-label="メニュー">
-      <button class="tab active" data-page="databasePage">食品DB</button>
-      <button class="tab" data-page="calculatorPage">食事計算</button>
-      <button class="tab" data-page="resultPage">リザルト</button>
-      <button class="tab" data-page="historyPage">日別記録</button>
-    </nav>
-
-    <section id="databasePage" class="page active">
-      <section class="panel">
-        <div class="section-title"><h2>食品を登録</h2><span class="count" id="dbCount">0件</span></div>
-        <p class="subnote">食品の基準量・単位・価格・栄養素を登録します。栄養素が含まれない場合は0、空欄でも登録できます。</p>
-        <label>食品名<input id="dbName" type="text" placeholder="例：納豆"></label>
-        <div class="fields two">
-          <label>基準量<input id="dbAmount" type="number" min="0.001" step="any" inputmode="decimal" placeholder="1"></label>
-          <label>単位<input id="dbUnit" type="text" list="unitOptions" placeholder="g / 個 / ml"></label>
-          <datalist id="unitOptions"><option value="g"><option value="ml"><option value="個"><option value="本"><option value="枚"><option value="袋"><option value="パック"><option value="食"><option value="杯"><option value="粒"><option value="切れ"></datalist>
-        </div>
-        <label>価格 (円)<input id="dbPrice" type="number" min="0" step="1" inputmode="decimal" placeholder="98"></label>
-        <div class="fields">
-          <label>炭水化物 (g)<input id="dbCarbs" type="number" min="0" step="any" inputmode="decimal" placeholder="0"></label>
-          <label>タンパク質 (g)<input id="dbProtein" type="number" min="0" step="any" inputmode="decimal" placeholder="0"></label>
-          <label>脂質 (g)<input id="dbFat" type="number" min="0" step="any" inputmode="decimal" placeholder="0"></label>
-        </div>
-        <button id="saveFoodButton" class="primary">＋ 食品を登録</button>
-      </section>
-
-      <section class="panel">
-        <div class="section-title"><h2>登録済み食品</h2><span class="count" id="dbListCount">0件</span></div>
-        <input id="searchFood" type="search" placeholder="食品名で検索">
-        <div id="databaseList" class="food-list"><p class="empty">食品がまだ登録されていません</p></div>
-      </section>
-    </section>
-
-    <section id="calculatorPage" class="page">
-      <section class="panel">
-        <div class="section-title"><h2>今回の食事</h2><span id="mealCount" class="count">0件</span></div>
-        <p class="subnote">食品データベースから複数選択して追加できます。未登録の食品も直接追加できます。</p>
-        <button id="openFoodPicker" class="primary picker-open">＋ データベースから食品を選ぶ</button>
-        <section class="recommend-box">
-          <h3>データベースから一食をおすすめ</h3>
-          <p class="subnote">登録済み食品を組み合わせて、設定した目安に近い一食を提案します。</p>
-          <div class="fields two">
-            <label>目安カロリー (kcal)<input id="recommendKcal" type="number" min="100" step="50" value="600"></label>
-            <label>タンパク質の目安 (g)<input id="recommendProtein" type="number" min="0" step="1" value="20"></label>
-          </div>
-          <label>予算上限 (円・任意)<input id="recommendBudget" type="number" min="0" step="10" placeholder="指定しない場合は空欄"></label>
-          <button id="recommendButton" class="primary">この条件で一食を提案</button>
-          <div id="recommendResult" class="recommend-result"><p class="empty">食品を登録して「一食を提案」を押してください</p></div>
-        </section>
-        <section class="direct-entry">
-          <h3>データベースにない食品を直接追加</h3>
-          <label>食品名<input id="directName" type="text" placeholder="例：コンビニのおにぎり"></label>
-          <label>量・単位（任意）<input id="directAmount" type="text" placeholder="例：1個 / 100g / 1人前"></label>
-          <div class="fields">
-            <label>炭水化物 (g)<input id="directCarbs" type="number" min="0" step="any" inputmode="decimal" placeholder="0"></label>
-            <label>タンパク質 (g)<input id="directProtein" type="number" min="0" step="any" inputmode="decimal" placeholder="0"></label>
-            <label>脂質 (g)<input id="directFat" type="number" min="0" step="any" inputmode="decimal" placeholder="0"></label>
-          </div>
-          <label>価格 (円・任意)<input id="directPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="未入力でもOK"></label>
-          <button id="directAddButton" class="primary">＋ 今回の食事に直接追加</button>
-          <p class="subnote direct-note">ここで追加した食品は今回の食事だけに登録され、食品データベースには保存されません。</p>
-        </section>
-        <div class="save-day-row">
-          <label>記録する日付<input id="recordDate" type="date"></label>
-          <button id="saveDayButton" class="primary">この食事を日別記録に保存</button>
-        </div>
-        <p class="subnote">同じ日に複数回保存すると、その日の合計に加算されます。</p>
-        <div id="mealList" class="food-list"><p class="empty">食品データベースから追加してください</p></div>
-        <button id="clearButton" class="secondary">今回の食事をすべて削除</button>
-      </section>
-
-      <section class="summary">
-        <p class="eyebrow">TOTAL ENERGY</p>
-        <div class="kcal"><strong id="kcal">0</strong><span>kcal</span></div>
-        <div class="totals">
+  <header class="app-header">
+    <div><p class="eyebrow">NUTRITION TRACKER</p><h1>栄養素計算</h1></div>
+    <span class="header-mark">N</span>
+  </header>
+  <nav class="tabs" aria-label="メインメニュー">
+    <button class="tab active" data-page="calculatorPage">食事計算</button>
+    <button class="tab" data-page="databasePage">食品データベース</button>
+    <button class="tab" data-page="resultPage">結果</button>
+    <button class="tab" data-page="historyPage">日別記録</button>
+  </nav>
+  <main>
+    <section class="page active" id="calculatorPage">
+      <section class="panel hero-panel">
+        <p class="eyebrow">CURRENT MEAL</p><h2>今回の食事</h2>
+        <div class="kcal-display"><strong id="kcal">0</strong><span>kcal</span></div>
+        <div class="summary-grid">
           <div><span>炭水化物</span><strong id="totalCarbs">0.0 g</strong><small id="carbKcal">0 kcal</small></div>
           <div><span>タンパク質</span><strong id="totalProtein">0.0 g</strong><small id="proteinKcal">0 kcal</small></div>
           <div><span>脂質</span><strong id="totalFat">0.0 g</strong><small id="fatKcal">0 kcal</small></div>
         </div>
-        <div class="price-total"><span>食費合計</span><strong id="totalPrice">0円</strong></div>
+        <p class="total-price">合計価格 <strong id="totalPrice">—</strong></p>
       </section>
-      <p class="note">エネルギー計算式：炭水化物4 kcal/g・タンパク質4 kcal/g・脂質9 kcal/g。食品データと食事記録はこの端末のブラウザ内に保存されます。</p>
-    </section>
-
-    <section id="foodPickerPage" class="page">
       <section class="panel">
-        <div class="section-title"><h2>食品を選択</h2><span class="count" id="pickerSelectedCount">0件選択中</span></div>
-        <p class="subnote">複数の食品にチェックを入れて、まとめて今回の食事に追加できます。</p>
-        <label>食品名で検索<input id="pickerSearch" type="search" placeholder="例：納豆、卵、牛乳"></label>
-        <div class="fields two picker-filters">
-          <label>単位で絞り込み<select id="pickerUnit"><option value="">すべて</option></select></label>
-          <label>価格上限 (円)<input id="pickerMaxPrice" type="number" min="0" step="1" placeholder="指定なし"></label>
-          <label>タンパク質の下限 (g/基準量)<input id="pickerMinProtein" type="number" min="0" step="any" placeholder="指定なし"></label>
-          <label>並び順<select id="pickerSort"><option value="name">食品名順</option><option value="price">価格が安い順</option><option value="protein">タンパク質が多い順</option><option value="kcal">カロリーが高い順</option></select></label>
-        </div>
-        <div class="picker-actions"><button id="pickerSelectVisible" class="tiny">表示中をすべて選択</button><button id="pickerClearFilters" class="tiny">検索・フィルターをリセット</button></div>
-        <div id="pickerList" class="food-list"><p class="empty">食品データベースに食品を登録してください</p></div>
-        <button id="addSelectedFoods" class="primary picker-add">選択した食品をまとめて追加</button>
-        <button id="closeFoodPicker" class="secondary">食事計算に戻る</button>
-      </section>
-    </section>
-
-    <section id="resultPage" class="page">
-      <section class="result-hero">
-        <p class="eyebrow">MEAL ANALYSIS / RESULT</p>
-        <h2>今回の食事のリザルト</h2>
-        <div class="result-kcal"><strong id="resultKcal">0</strong><span>kcal</span></div>
-        <p id="resultCount" class="result-caption">食品 0件</p>
-      </section>
-      <section class="panel chart-panel">
-        <div class="section-title"><h2>PFCバランス</h2><span class="count">エネルギー比</span></div>
-        <div class="pfc-layout">
-          <div class="donut" id="pfcDonut"><div class="donut-hole"><strong id="pfcTotal">0%</strong><span>合計</span></div></div>
-          <div class="legend">
-            <div><i class="dot carb"></i><span>炭水化物</span><b id="pfcCarb">0%</b></div>
-            <div><i class="dot protein"></i><span>タンパク質</span><b id="pfcProtein">0%</b></div>
-            <div><i class="dot fat"></i><span>脂質</span><b id="pfcFat">0%</b></div>
-          </div>
+        <div class="section-heading"><div><p class="eyebrow">ADD FOOD</p><h2>食品を追加</h2></div><span class="count" id="mealCount">0件</span></div>
+        <button class="primary wide" id="openFoodPicker">データベースから食品を選ぶ</button>
+        <div class="subsection"><h3>データベースにない食品を直接追加</h3>
+          <label>食品名<input id="directName" placeholder="例：おにぎり"></label>
+          <label>量（任意）<input id="directAmount" placeholder="例：1個" inputmode="text"></label>
+          <div class="form-grid"><label>炭水化物 (g)<input id="directCarbs" type="number" min="0" step="any" inputmode="decimal"></label><label>タンパク質 (g)<input id="directProtein" type="number" min="0" step="any" inputmode="decimal"></label><label>脂質 (g)<input id="directFat" type="number" min="0" step="any" inputmode="decimal"></label><label>価格 (円)<input id="directPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="任意"></label></div>
+          <button class="secondary wide" id="directAddButton">今回の食事に追加</button>
         </div>
       </section>
-      <section class="panel chart-panel">
-        <div class="section-title"><h2>栄養素の内訳</h2><span class="count">g</span></div>
-        <div id="macroBars" class="macro-bars"></div>
+      <section class="panel"><div class="section-heading"><h2>追加した食品</h2><button class="text-button" id="clearButton">食事をクリア</button></div><div id="mealList"></div></section>
+      <section class="panel"><p class="eyebrow">MEAL SUGGESTION</p><h2>おすすめの食事</h2><p class="muted">食品データベースから、目安に近い組み合わせを提案するよ。</p>
+        <div class="form-grid"><label>目標エネルギー (kcal)<input id="recommendKcal" type="number" min="1" value="600" inputmode="numeric"></label><label>タンパク質目標 (g)<input id="recommendProtein" type="number" min="0" value="20" inputmode="decimal"></label><label class="full">予算 (円・任意)<input id="recommendBudget" type="number" min="0" placeholder="指定しない場合は空欄" inputmode="numeric"></label></div>
+        <button class="secondary wide" id="recommendButton">食事を提案する</button><div id="recommendResult" class="recommend-result"></div>
       </section>
-      <section class="panel chart-panel">
-        <div class="section-title"><h2>食品別エネルギー</h2><span class="count">kcal</span></div>
-        <div id="foodCalories" class="food-calories"><p class="empty">食品を追加するとグラフが表示されます</p></div>
-      </section>
-      <section class="result-stats">
-        <div><span>食費合計</span><strong id="resultPrice">—</strong></div>
-        <div><span>食品数</span><strong id="resultFoodCount">0件</strong></div>
-        <div><span>1食品あたり平均</span><strong id="resultAverage">—</strong></div>
-      </section>
-      <p class="note">このリザルトは「今回の食事」に入力されている内容を集計しています。</p>
     </section>
 
-    <section id="historyPage" class="page">
-      <section class="panel">
-        <div class="section-title"><h2>日ごとの推移</h2><span class="count" id="historyCount">0日分</span></div>
-        <p class="subnote">食事計算ページで保存した記録を日付ごとに集計します。</p>
-        <label>表示する項目
-          <select id="historyMetric"><option value="kcal">エネルギー (kcal)</option><option value="carbs">炭水化物 (g)</option><option value="protein">タンパク質 (g)</option><option value="fat">脂質 (g)</option></select>
-        </label>
-        <div id="historyChart" class="history-chart"><p class="empty">日別記録を保存すると折れ線グラフが表示されます</p></div>
+    <section class="page" id="databasePage">
+      <section class="panel"><div class="section-heading"><div><p class="eyebrow">FOOD DATABASE</p><h2>食品データベース</h2></div><span class="count" id="dbCount">0件</span></div>
+        <h3>食品を登録</h3>
+        <label>食品名<input id="dbName" placeholder="例：卵"></label>
+        <div class="form-grid"><label>基準量<input id="dbAmount" type="number" min="0.001" step="any" placeholder="例：1" inputmode="decimal"></label><label>単位<input id="dbUnit" placeholder="g / ml / 個 / 枚"></label><label>価格 (円)<input id="dbPrice" type="number" min="0" step="any" inputmode="decimal"></label><label>炭水化物 (g)<input id="dbCarbs" type="number" min="0" step="any" inputmode="decimal"></label><label>タンパク質 (g)<input id="dbProtein" type="number" min="0" step="any" inputmode="decimal"></label><label>脂質 (g)<input id="dbFat" type="number" min="0" step="any" inputmode="decimal"></label></div>
+        <button class="primary wide" id="saveFoodButton">食品を登録</button>
       </section>
-      <section class="panel">
-        <div class="section-title"><h2>保存した日別記録</h2></div>
-        <div id="historyList" class="history-list"><p class="empty">まだ記録がありません</p></div>
+      <section class="panel"><div class="section-heading"><h2>登録済み食品</h2><span class="count" id="dbListCount">0件</span></div><label>食品を検索<input id="searchFood" type="search" placeholder="食品名で検索"></label><div id="databaseList"></div></section>
+    </section>
+
+    <section class="page" id="foodPickerPage">
+      <section class="panel"><div class="section-heading"><div><p class="eyebrow">FOOD PICKER</p><h2>食品をまとめて選択</h2></div><span class="count" id="pickerSelectedCount">0件選択中</span></div>
+        <label>食品名で検索<input id="pickerSearch" type="search" placeholder="食品名"></label>
+        <div class="form-grid"><label>単位で絞り込み<select id="pickerUnit"><option value="">すべて</option></select></label><label>価格上限 (円)<input id="pickerMaxPrice" type="number" min="0" placeholder="指定なし" inputmode="numeric"></label><label>タンパク質下限 (g)<input id="pickerMinProtein" type="number" min="0" placeholder="指定なし" inputmode="decimal"></label><label>並び替え<select id="pickerSort"><option value="name">名前順</option><option value="price">価格が安い順</option><option value="protein">タンパク質が多い順</option><option value="kcal">カロリーが高い順</option></select></label></div>
+        <div class="button-row"><button class="secondary" id="pickerSelectVisible">表示中をすべて選択</button><button class="text-button" id="pickerClearFilters">絞り込みをリセット</button></div>
+        <div id="pickerList"></div><div class="sticky-actions"><button class="primary" id="addSelectedFoods">選択した食品を追加</button><button class="secondary" id="closeFoodPicker">戻る</button></div>
       </section>
-      <p class="note">記録はこの端末のブラウザ内に保存されます。食品データベースや今回の食事リストとは別に保存されます。</p>
+    </section>
+
+    <section class="page" id="resultPage">
+      <section class="panel"><p class="eyebrow">NUTRITION REPORT</p><h2>今回の食事の結果</h2><div class="kcal-display"><strong id="resultKcal">0</strong><span>kcal</span></div><p class="muted" id="resultCount">食品 0件</p><div class="donut-wrap"><div id="pfcDonut" class="donut"><span id="pfcTotal">0%</span></div><div class="legend"><p>炭水化物 <strong id="pfcCarb">0%</strong></p><p>タンパク質 <strong id="pfcProtein">0%</strong></p><p>脂質 <strong id="pfcFat">0%</strong></p></div></div></section>
+      <section class="panel"><h2>栄養素の量</h2><div id="macroBars"></div></section>
+      <section class="panel"><h2>食品ごとのエネルギー</h2><p class="muted">食品数：<span id="resultFoodCount">0件</span></p><div id="foodCalories"></div><p class="total-price">合計価格 <strong id="resultPrice">—</strong></p><p class="total-price">食品1件あたり <strong id="resultAverage">—</strong></p></section>
+    </section>
+
+    <section class="page" id="historyPage">
+      <section class="panel"><p class="eyebrow">DAILY HISTORY</p><h2>日別記録</h2><label>記録する日付<input id="recordDate" type="date"></label><button class="primary wide" id="saveDayButton">今回の食事を日別記録に保存</button><p class="muted">今回の食事を保存すると、日別の推移に反映されるよ。</p></section>
+      <section class="panel"><h2>推移グラフ</h2><label>表示する項目<select id="historyMetric"><option value="kcal">エネルギー (kcal)</option><option value="carbs">炭水化物 (g)</option><option value="protein">タンパク質 (g)</option><option value="fat">脂質 (g)</option></select></label><div id="historyChart"></div></section>
+      <section class="panel"><div class="section-heading"><h2>保存した日</h2><span class="count" id="historyCount">0日分</span></div><div id="historyList"></div></section>
     </section>
   </main>
-  <script src="./app.js?v=7"></script>
+  <footer>栄養素計算 · データはこの端末のブラウザに保存されます</footer>
+  <script src="app.js?v=8" defer></script>
 </body>
 </html>

@@ -1,21 +1,66 @@
 const DB_KEY = "nutrition-calculator-food-db-v2";
 const MEAL_KEY = "nutrition-calculator-items-v1";
 const HISTORY_KEY = "nutrition-calculator-daily-history-v1";
+const BACKUP_KEY = "nutrition-calculator-auto-backup-v1";
 const $ = id => document.getElementById(id);
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
 const clean = n => Math.round((Number(n) + Number.EPSILON) * 10) / 10;
 const read = (key, fallback=[]) => { try { const v=JSON.parse(localStorage.getItem(key) || "null"); return Array.isArray(v) ? v : fallback; } catch { return fallback; } };
-let history = read(HISTORY_KEY);
-let foods = read(DB_KEY).map(f => ({...f, unit:f.unit || "g", values:Array.isArray(f.values)?f.values.map(v=>Number(v)||0):[0,0,0]}));
+let savedBackup = null;
+try { savedBackup = JSON.parse(localStorage.getItem(BACKUP_KEY) || "null"); } catch {}
+const readSafe = (key, backupField) => {
+  try {
+    const raw=localStorage.getItem(key);
+    if(raw!==null){const value=JSON.parse(raw);if(Array.isArray(value))return value;}
+  } catch {}
+  return Array.isArray(savedBackup?.[backupField]) ? savedBackup[backupField] : [];
+};
+let history = readSafe(HISTORY_KEY,"history");
+let foods = readSafe(DB_KEY,"foods").map(f => ({...f, unit:f.unit || "g", values:Array.isArray(f.values)?f.values.map(v=>Number(v)||0):[0,0,0]}));
 let selectedFoodIds = new Set();
-let meals = read(MEAL_KEY).map(x => ({
+let meals = readSafe(MEAL_KEY,"meals").map(x => ({
   id:x.id || uid(), foodId:x.foodId || null, name:x.name || "食材",
   amount:x.amount ?? null, amountText:x.amountText || "", unit:x.unit || "g", price:x.price ?? null,
   values:Array.isArray(x.values) ? x.values.map(v=>Number(v)||0) : [0,0,0]
 }));
 function persist() {
-  try { localStorage.setItem(DB_KEY, JSON.stringify(foods)); localStorage.setItem(MEAL_KEY, JSON.stringify(meals)); localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); }
-  catch { alert("端末に保存できませんでした。ブラウザの設定や空き容量を確認してください。"); }
+  try {
+    localStorage.setItem(DB_KEY, JSON.stringify(foods));
+    localStorage.setItem(MEAL_KEY, JSON.stringify(meals));
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+    try { localStorage.setItem(BACKUP_KEY, JSON.stringify({version:1,savedAt:new Date().toISOString(),foods,meals,history})); } catch {}
+  } catch { alert("端末に保存できませんでした。ブラウザの設定や空き容量を確認してください。"); }
+}
+function exportBackup() {
+  const data={app:"nutrition-calculator",version:1,exportedAt:new Date().toISOString(),foods,meals,history};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download=`nutrition-calculator-backup-${todayLocal()}.json`;document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
+function importBackup(file) {
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try {
+      const data=JSON.parse(reader.result);
+      if(data.app!=="nutrition-calculator"||!Array.isArray(data.foods)||!Array.isArray(data.meals)||!Array.isArray(data.history)) throw new Error("形式が違います");
+      if(!confirm(`バックアップの内容で現在のデータを置き換えます。\n食品 ${data.foods.length}件・食事記録 ${data.history.length}日分\n続行しますか？`)) return;
+      foods=data.foods;meals=data.meals;history=data.history;persist();render();renderHistory();
+      alert("バックアップを復元しました。");
+    } catch { alert("バックアップファイルを読み込めませんでした。正しいJSONファイルか確認してください。"); }
+  };
+  reader.readAsText(file);
+}
+function setupBackupControls() {
+  const list=$("databaseList");if(!list||$("backupControls"))return;
+  const panel=document.createElement("section");panel.id="backupControls";panel.style.cssText="margin:12px 0;padding:14px;border:1px solid #dce5dc;border-radius:12px;background:#f7faf7";
+  const heading=document.createElement("strong");heading.textContent="データのバックアップ";
+  const note=document.createElement("p");note.className="food-meta";note.textContent="アプリ更新時は通常データは残ります。念のため、定期的にバックアップを端末へ保存できます。";
+  const actions=document.createElement("div");actions.style.cssText="display:flex;gap:8px;flex-wrap:wrap";
+  actions.append(makeButton("バックアップを保存","tiny",exportBackup));
+  const fileInput=document.createElement("input");fileInput.type="file";fileInput.accept=".json,application/json";fileInput.hidden=true;
+  const restore=makeButton("バックアップから復元","tiny",()=>fileInput.click());
+  fileInput.addEventListener("change",()=>{if(fileInput.files?.[0])importBackup(fileInput.files[0]);fileInput.value="";});
+  actions.append(restore);panel.append(heading,note,actions,fileInput);list.parentElement.insertBefore(panel,list);
 }
 function val(id) { const v=$(id).value.trim(); return v === "" ? NaN : Number(v); }
 function nutrientVal(id) { const v=$(id).value.trim(); return v === "" ? 0 : Number(v); }
@@ -149,7 +194,7 @@ function recommendMeal() {
   for(let trial=0;trial<3500;trial++){
     const shuffled=[...candidates].sort(()=>Math.random()-.5),count=2+Math.floor(Math.random()*Math.min(4,shuffled.length-1));
     const chosen=shuffled.slice(0,count);let items=[],kcal=0,protein=0,cost=0,hasCost=true;
-    chosen.forEach(f=>{const servings=[0.5,1,1.5,2][Math.floor(Math.random()*4)],ratio=servings;const vals=f.values.map(v=>clean((Number(v)||0)*ratio));const c=f.price===null||f.price===undefined?null:Number(f.price)*ratio;if(c===null||!Number.isFinite(c))hasCost=false;else cost+=c;kcal+=(vals[0]*4+vals[1]*4+vals[2]*9);protein+=vals[1];items.push({food:f,servings,values:vals,price:c});});
+    chosen.forEach(f=>{const servings=1+Math.floor(Math.random()*4),ratio=servings;const vals=f.values.map(v=>clean((Number(v)||0)*ratio));const c=f.price===null||f.price===undefined?null:Number(f.price)*ratio;if(c===null||!Number.isFinite(c))hasCost=false;else cost+=c;kcal+=(vals[0]*4+vals[1]*4+vals[2]*9);protein+=vals[1];items.push({food:f,servings,values:vals,price:c});});
     const calorieError=Math.abs(kcal-targetKcal)/Math.max(targetKcal,1);
     const proteinError=targetProtein===0?0:Math.max(0,targetProtein-protein)/Math.max(targetProtein,1)+Math.max(0,protein-targetProtein*1.8)/Math.max(targetProtein,1)*.35;
     const budgetPenalty=budget===null||!hasCost?0:Math.max(0,cost-budget)/Math.max(budget,100)*1.5;
@@ -336,5 +381,6 @@ $("addSelectedFoods").addEventListener("click",addSelectedFoods);
 $("pickerSelectVisible").addEventListener("click",()=>{pickerFilteredFoods().forEach(f=>selectedFoodIds.add(f.id));renderFoodPicker();});
 $("pickerClearFilters").addEventListener("click",resetPickerFilters);
 $("recordDate").value=todayLocal();
+setupBackupControls();
 render(); renderHistory();
-if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=6",{updateViaCache:"none"}).catch(console.error));
+if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=8",{updateViaCache:"none"}).catch(console.error));
