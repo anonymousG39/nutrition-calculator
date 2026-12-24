@@ -111,6 +111,24 @@
     button:active { transform: scale(0.97); }
     #toast { transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.24s ease; }
     #chartTooltip { transition: opacity 0.14s ease, transform 0.14s ease; pointer-events: none; }
+
+    /* Mobile-safe numeric typesetting: preserve the graphic style, shrink only when required. */
+    .fit-number { display:block; min-width:0; max-width:100%; white-space:nowrap; font-variant-numeric:tabular-nums; }
+    .metric-card { min-width:0; overflow:hidden; }
+    #resKcal { max-width:84%; }
+    #resPriceAvg { min-width:0; overflow-wrap:anywhere; }
+    #resultFoodList { max-height:460px; overflow:auto; overscroll-behavior:contain; }
+    #resultFoodList::-webkit-scrollbar { width:5px; }
+    #resultFoodList::-webkit-scrollbar-thumb { background:rgba(13,15,14,.25); border-radius:9px; }
+    @media (max-width:420px) {
+      .result-metric-grid { gap:7px !important; }
+      .result-metric-grid > div { padding:10px 6px !important; min-width:0; }
+      .result-metric-grid strong { font-size:clamp(1.1rem,5.8vw,1.7rem) !important; }
+      .result-metric-grid small { font-size:clamp(.62rem,2.8vw,.75rem) !important; }
+      .result-input-grid { grid-template-columns:1fr !important; }
+      .nutrient-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+    }
+
   </style>
 </head>
 <body class="min-h-screen selection:bg-limeBand selection:text-obsidian">
@@ -120,185 +138,19 @@
       <div class="flex items-center gap-3 shrink-0">
         <div class="w-10 h-10 rounded-full bg-limeBand text-obsidian flex items-center justify-center font-display font-extrabold text-xl select-none" aria-hidden="true">N</div>
         <div class="leading-none">
-          <span class="font-num text-[10px] font-bold tracking-[0.2em] text-limeBand uppercase block">NUTRITION // 01</span>
+          <span class="font-num text-[10px] font-bold tracking-[0.2em] text-limeBand uppercase block">NUTRITION // ARCHIVE</span>
           <span class="font-black text-base sm:text-lg tracking-tight text-white">栄養素計算</span>
         </div>
       </div>
       <div class="overflow-x-auto no-scrollbar max-w-full">
         <nav class="flex items-center gap-1.5 pr-4 sm:pr-0" aria-label="メインメニュー">
-          <button data-tab="calcPage" class="tab-btn min-h-[42px] whitespace-nowrap px-4 py-2 rounded-full text-xs font-black transition-all bg-limeBand text-obsidian">食事計算</button>
+          <button data-tab="resultPage" class="tab-btn min-h-[42px] whitespace-nowrap px-4 py-2 rounded-full text-xs font-black transition-all bg-limeBand text-obsidian">結果・食事計算</button>
           <button data-tab="dbPage" class="tab-btn min-h-[42px] whitespace-nowrap px-4 py-2 rounded-full text-xs font-black transition-all bg-white/10 text-white hover:bg-white/20">食品DB</button>
-          <button data-tab="resultPage" class="tab-btn min-h-[42px] whitespace-nowrap px-4 py-2 rounded-full text-xs font-black transition-all bg-white/10 text-white hover:bg-white/20">結果</button>
           <button data-tab="historyPage" class="tab-btn min-h-[42px] whitespace-nowrap px-4 py-2 rounded-full text-xs font-black transition-all bg-white/10 text-white hover:bg-white/20">日別記録</button>
         </nav>
       </div>
     </div>
   </header>
-
-  <!-- TAB 1: 食事計算 -->
-  <section id="calcPage" class="page-section active">
-    <div class="w-full bg-limeBand text-obsidian lime-grid">
-      <div class="max-w-[1180px] mx-auto px-4 sm:px-6 py-8 sm:py-12">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-          <div class="lg:col-span-7 bg-white rounded-card p-6 sm:p-9 hairline-strong flex flex-col justify-between">
-            <div>
-              <div class="flex items-center justify-between gap-2 mb-4">
-                <span class="font-num text-[11px] font-bold tracking-[0.2em] text-muted uppercase">CURRENT MEAL</span>
-                <span id="heroMealCount" class="px-3.5 py-1 rounded-full bg-obsidian text-limeBand font-num text-xs font-bold tnum">0 ITEMS</span>
-              </div>
-              <p class="text-xs sm:text-sm font-black text-obsidian mb-1">今回の合計エネルギー</p>
-              <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-                <div class="flex items-baseline gap-2.5 flex-wrap">
-                  <strong id="heroKcal" class="hero-kcal-num text-obsidian tnum">0</strong>
-                  <span class="font-display text-xl sm:text-2xl font-extrabold text-muted uppercase">kcal</span>
-                </div>
-                <div class="bg-obsidian text-white rounded-sub px-5 py-3.5 sm:text-right shrink-0">
-                  <span class="font-num text-[10px] tracking-[0.18em] text-limeBand uppercase block">EST. COST</span>
-                  <strong id="heroPrice" class="font-num text-3xl sm:text-4xl font-bold text-white tnum leading-none">—</strong>
-                </div>
-              </div>
-            </div>
-            <div class="mt-8 pt-5 border-t-2 border-obsidian/10">
-              <div class="flex items-center justify-between text-xs font-bold mb-2.5">
-                <span class="font-num uppercase tracking-wider text-muted">PFC Balance</span>
-                <span id="heroPfcText" class="font-num font-bold text-obsidian text-sm tnum">C 0% · P 0% · F 0%</span>
-              </div>
-              <div class="w-full h-5 rounded-full bg-obsidian/10 overflow-hidden flex gap-[3px] p-[2px]">
-                <div id="stripC" class="h-full rounded-l-full bg-signal transition-all duration-500" style="width:33.3%"></div>
-                <div id="stripP" class="h-full bg-cobalt transition-all duration-500" style="width:33.3%"></div>
-                <div id="stripF" class="h-full rounded-r-full bg-limeBand border border-obsidian transition-all duration-500" style="width:33.4%"></div>
-              </div>
-              <div class="flex flex-wrap items-center gap-4 mt-3 text-xs font-black text-obsidian">
-                <span class="flex items-center gap-1.5"><span class="pfc-badge pfc-c w-6 h-6 rounded-lg text-xs">C</span>炭水化物</span>
-                <span class="flex items-center gap-1.5"><span class="pfc-badge pfc-p w-6 h-6 rounded-lg text-xs">P</span>タンパク質</span>
-                <span class="flex items-center gap-1.5"><span class="pfc-badge pfc-f w-6 h-6 rounded-lg text-xs">F</span>脂質</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="lg:col-span-5 grid grid-cols-2 gap-3.5">
-            <div class="bg-signal text-white rounded-card p-5 flex flex-col justify-between">
-              <div class="flex items-center justify-between">
-                <span class="pfc-badge bg-white text-signal w-9 h-9 rounded-xl text-lg font-extrabold">C</span>
-                <span class="text-xs font-black text-white/90">炭水化物</span>
-              </div>
-              <div class="my-3">
-                <strong id="cardCarbs" class="font-num text-4xl sm:text-[42px] font-bold tracking-tight text-white tnum leading-none block">0.0 g</strong>
-                <small id="cardCarbsKcal" class="font-num text-xs font-bold text-white/90 tnum mt-1 block">0 kcal</small>
-              </div>
-              <span class="text-[11px] font-bold text-white/85">糖質・主食</span>
-            </div>
-            <div class="bg-cobalt text-white rounded-card p-5 flex flex-col justify-between">
-              <div class="flex items-center justify-between">
-                <span class="pfc-badge bg-white text-cobalt w-9 h-9 rounded-xl text-lg font-extrabold">P</span>
-                <span class="text-xs font-black text-white/90">タンパク質</span>
-              </div>
-              <div class="my-3">
-                <strong id="cardProtein" class="font-num text-4xl sm:text-[42px] font-bold tracking-tight text-white tnum leading-none block">0.0 g</strong>
-                <small id="cardProteinKcal" class="font-num text-xs font-bold text-white/90 tnum mt-1 block">0 kcal</small>
-              </div>
-              <span class="text-[11px] font-bold text-white/85">肉・魚・卵</span>
-            </div>
-            <div class="bg-obsidian text-white rounded-card p-5 flex flex-col justify-between">
-              <div class="flex items-center justify-between">
-                <span class="pfc-badge pfc-f w-9 h-9 rounded-xl text-lg font-extrabold">F</span>
-                <span class="text-xs font-black text-limeBand">脂質</span>
-              </div>
-              <div class="my-3">
-                <strong id="cardFat" class="font-num text-4xl sm:text-[42px] font-bold tracking-tight text-white tnum leading-none block">0.0 g</strong>
-                <small id="cardFatKcal" class="font-num text-xs font-bold text-limeBand tnum mt-1 block">0 kcal</small>
-              </div>
-              <span class="text-[11px] font-bold text-white/75">脂質・油</span>
-            </div>
-            <button id="goToDbBtn" class="bg-white text-obsidian rounded-card p-5 hairline-strong flex flex-col justify-between text-left hover:bg-obsidian hover:text-limeBand transition min-h-[140px]">
-              <span class="font-num text-[11px] font-bold tracking-wider uppercase">DATABASE →</span>
-              <strong class="text-lg sm:text-xl font-black leading-snug">食品DBから<br>選んで追加</strong>
-              <span class="font-num text-xs font-bold underline underline-offset-4">一覧を開く</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="w-full bg-paperBand text-obsidian">
-      <div class="max-w-[1180px] mx-auto px-4 sm:px-6 py-10 sm:py-12">
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
-          <div class="flex items-center gap-3.5">
-            <div>
-              <span class="font-num text-[11px] font-bold tracking-[0.2em] text-muted uppercase block">LOGGED ITEMS</span>
-              <h2 class="text-2xl sm:text-3xl font-black tracking-tight">追加した食品</h2>
-            </div>
-            <span id="mealCountBadge" class="px-3.5 py-1 rounded-full bg-obsidian text-limeBand font-num text-xs font-bold tnum">0件</span>
-          </div>
-          <button id="clearMealBtn" class="min-h-[44px] px-5 py-2 rounded-full bg-white text-obsidian hairline-ink text-xs font-black hover:bg-signal hover:text-white hover:border-signal transition">食事をクリア</button>
-        </div>
-        <div id="mealList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5"></div>
-      </div>
-    </div>
-
-    <div class="w-full bg-obsidian text-white">
-      <div class="max-w-[1180px] mx-auto px-4 sm:px-6 py-10 sm:py-12 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div class="lg:col-span-7 bg-obsidianSoft rounded-card p-6 sm:p-7 hairline-light">
-          <span class="font-num text-[11px] font-bold tracking-[0.2em] text-limeBand uppercase block mb-1">QUICK ENTRY</span>
-          <h2 class="text-xl sm:text-2xl font-black tracking-tight text-white mb-5">データベースにない食品を直接追加</h2>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-            <div>
-              <label for="directName" class="block text-xs font-black text-limeBand mb-1.5">食品名 *</label>
-              <input id="directName" type="text" placeholder="例：おにぎり" class="w-full min-h-[46px] px-4 py-2.5 rounded-2xl bg-white text-obsidian text-sm font-bold">
-            </div>
-            <div>
-              <label for="directAmount" class="block text-xs font-bold text-white/85 mb-1.5">量（任意）</label>
-              <input id="directAmount" type="text" placeholder="例：1個" class="w-full min-h-[46px] px-4 py-2.5 rounded-2xl bg-white text-obsidian text-sm font-bold">
-            </div>
-          </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
-            <div>
-              <label for="directCarbs" class="flex items-center gap-1.5 text-xs font-bold text-white mb-1.5"><span class="pfc-badge pfc-c w-5 h-5 rounded-md text-[10px]">C</span>炭水化物</label>
-              <input id="directCarbs" type="number" min="0" step="any" placeholder="0" class="w-full min-h-[46px] px-3 py-2.5 rounded-2xl bg-white text-obsidian text-sm font-num font-bold tnum">
-            </div>
-            <div>
-              <label for="directProtein" class="flex items-center gap-1.5 text-xs font-bold text-white mb-1.5"><span class="pfc-badge pfc-p w-5 h-5 rounded-md text-[10px]">P</span>タンパク質</label>
-              <input id="directProtein" type="number" min="0" step="any" placeholder="0" class="w-full min-h-[46px] px-3 py-2.5 rounded-2xl bg-white text-obsidian text-sm font-num font-bold tnum">
-            </div>
-            <div>
-              <label for="directFat" class="flex items-center gap-1.5 text-xs font-bold text-white mb-1.5"><span class="pfc-badge pfc-f w-5 h-5 rounded-md text-[10px]">F</span>脂質</label>
-              <input id="directFat" type="number" min="0" step="any" placeholder="0" class="w-full min-h-[46px] px-3 py-2.5 rounded-2xl bg-white text-obsidian text-sm font-num font-bold tnum">
-            </div>
-            <div>
-              <label for="directPrice" class="block text-xs font-bold text-white/85 mb-1.5">価格 (円)</label>
-              <input id="directPrice" type="number" min="0" step="any" placeholder="任意" class="w-full min-h-[46px] px-3 py-2.5 rounded-2xl bg-white text-obsidian text-sm font-num font-bold tnum">
-            </div>
-          </div>
-          <button id="directAddBtn" class="w-full min-h-[50px] py-3 px-6 rounded-full bg-limeBand text-obsidian font-black text-sm hover:bg-white transition">＋ 今回の食事に追加</button>
-        </div>
-
-        <div class="lg:col-span-5 bg-white text-obsidian rounded-card p-6 sm:p-7">
-          <span class="font-num text-[11px] font-bold tracking-[0.2em] text-cobalt uppercase block mb-1">SMART MIX</span>
-          <h2 class="text-xl sm:text-2xl font-black tracking-tight mb-1.5">おすすめの食事</h2>
-          <p class="text-xs font-medium text-muted mb-5">食品DBから、目標に近い組み合わせを提案します。</p>
-          <div class="grid grid-cols-3 gap-2.5 mb-4">
-            <div>
-              <label for="recKcal" class="block text-[11px] font-black text-obsidian mb-1">目標 kcal</label>
-              <input id="recKcal" type="number" min="1" value="600" class="w-full min-h-[44px] px-2.5 py-2 rounded-2xl bg-paperBand text-obsidian text-xs font-num font-bold hairline-ink tnum">
-            </div>
-            <div>
-              <label for="recProtein" class="block text-[11px] font-black text-obsidian mb-1">P目標 (g)</label>
-              <input id="recProtein" type="number" min="0" value="20" class="w-full min-h-[44px] px-2.5 py-2 rounded-2xl bg-paperBand text-obsidian text-xs font-num font-bold hairline-ink tnum">
-            </div>
-            <div>
-              <label for="recBudget" class="block text-[11px] font-black text-obsidian mb-1">予算 (円)</label>
-              <input id="recBudget" type="number" min="0" placeholder="任意" class="w-full min-h-[44px] px-2.5 py-2 rounded-2xl bg-paperBand text-obsidian text-xs font-num font-bold hairline-ink tnum">
-            </div>
-          </div>
-          <div class="grid grid-cols-2 gap-2.5">
-            <button id="recCheapBtn" class="min-h-[46px] py-2.5 px-3 rounded-full bg-signal text-white font-black text-xs hover:opacity-95 transition">最安値で提案</button>
-            <button id="recRandomBtn" class="min-h-[46px] py-2.5 px-3 rounded-full bg-cobalt text-white font-black text-xs hover:opacity-95 transition">ランダム提案 ↻</button>
-          </div>
-          <div id="recResult" class="mt-4 hidden"></div>
-        </div>
-      </div>
-    </div>
-  </section>
 
   <!-- TAB 2: 食品DB -->
   <section id="dbPage" class="page-section">
@@ -388,15 +240,15 @@
   </section>
 
   <!-- TAB 3: 結果 -->
-  <section id="resultPage" class="page-section">
+  <section id="resultPage" class="page-section active">
     <div class="w-full bg-obsidian text-white">
-      <div class="max-w-[1180px] mx-auto px-4 sm:px-6 py-10 sm:py-14 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      <div class="max-w-[1180px] mx-auto px-4 sm:px-6 py-8 sm:py-14 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-center">
         <div class="lg:col-span-6 flex justify-center">
           <div class="relative w-[276px] h-[276px] sm:w-[304px] sm:h-[304px] flex items-center justify-center">
             <svg id="radialGaugeSvg" viewBox="0 0 300 300" class="w-full h-full" role="img" aria-label="PFCバランス ドーナツゲージ"></svg>
             <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
               <span class="font-num text-[11px] font-bold tracking-[0.22em] text-limeBand uppercase">TOTAL ENERGY</span>
-              <strong id="resKcal" class="res-kcal-num text-white mt-1 tnum">0</strong>
+              <strong id="resKcal" class="res-kcal-num fit-number text-white mt-1 tnum">0</strong>
               <span class="font-display text-sm font-extrabold text-limeBand mt-1 uppercase">kcal</span>
             </div>
           </div>
@@ -409,21 +261,21 @@
             </div>
             <span id="resItemCount" class="px-3.5 py-1.5 rounded-full bg-limeBand text-obsidian font-num text-xs font-black tnum">0件</span>
           </div>
-          <div class="grid grid-cols-3 gap-3">
+          <div class="grid grid-cols-3 gap-3 result-metric-grid">
             <div class="bg-signal rounded-sub p-4 text-center text-white">
               <div class="flex items-center justify-center gap-1.5 mb-1"><span class="pfc-badge bg-white text-signal w-6 h-6 rounded-md text-xs">C</span><span class="text-xs font-black">炭水化物</span></div>
-              <strong id="resPctC" class="font-num text-3xl sm:text-4xl font-bold tnum block leading-tight">0%</strong>
-              <small id="resGramC" class="font-num text-xs font-bold opacity-95 tnum">0.0 g</small>
+              <strong id="resPctC" class="fit-number font-num text-3xl sm:text-4xl font-bold tnum block leading-tight">0%</strong>
+              <small id="resGramC" class="fit-number font-num text-xs font-bold opacity-95 tnum">0.0 g</small>
             </div>
             <div class="bg-cobalt rounded-sub p-4 text-center text-white">
               <div class="flex items-center justify-center gap-1.5 mb-1"><span class="pfc-badge bg-white text-cobalt w-6 h-6 rounded-md text-xs">P</span><span class="text-xs font-black">タンパク質</span></div>
-              <strong id="resPctP" class="font-num text-3xl sm:text-4xl font-bold tnum block leading-tight">0%</strong>
-              <small id="resGramP" class="font-num text-xs font-bold opacity-95 tnum">0.0 g</small>
+              <strong id="resPctP" class="fit-number font-num text-3xl sm:text-4xl font-bold tnum block leading-tight">0%</strong>
+              <small id="resGramP" class="fit-number font-num text-xs font-bold opacity-95 tnum">0.0 g</small>
             </div>
             <div class="bg-limeBand rounded-sub p-4 text-center text-obsidian">
               <div class="flex items-center justify-center gap-1.5 mb-1"><span class="pfc-badge pfc-f w-6 h-6 rounded-md text-xs">F</span><span class="text-xs font-black">脂質</span></div>
-              <strong id="resPctF" class="font-num text-3xl sm:text-4xl font-bold tnum block leading-tight">0%</strong>
-              <small id="resGramF" class="font-num text-xs font-bold text-obsidian/85 tnum">0.0 g</small>
+              <strong id="resPctF" class="fit-number font-num text-3xl sm:text-4xl font-bold tnum block leading-tight">0%</strong>
+              <small id="resGramF" class="fit-number font-num text-xs font-bold text-obsidian/85 tnum">0.0 g</small>
             </div>
           </div>
         </div>
@@ -441,13 +293,78 @@
           <span class="font-num text-[11px] font-bold text-muted uppercase">ENERGY RANKING</span>
           <h2 class="text-2xl font-black mb-5">食品ごとのエネルギー</h2>
           <div id="foodRanking" class="space-y-4"></div>
-          <div class="mt-5 pt-4 border-t border-obsidian/15 flex justify-between text-sm font-black">
+          <div class="mt-5 pt-4 border-t border-obsidian/15 flex flex-col sm:flex-row sm:justify-between gap-2 text-sm font-black">
             <span>合計価格 / 1件平均</span>
             <span id="resPriceAvg" class="font-num tnum">—</span>
           </div>
         </div>
       </div>
     </div>
+
+    <!-- Integrated meal builder: the result view is also the main calculation workspace. -->
+    <section class="w-full bg-paperBand text-obsidian">
+      <div class="max-w-[1180px] mx-auto px-4 sm:px-6 py-9 sm:py-11">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div>
+            <span class="font-num text-[11px] font-bold tracking-[0.2em] text-muted uppercase block">CURRENT MEAL / 01</span>
+            <h2 class="text-2xl sm:text-3xl font-black tracking-tight">追加した食品</h2>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="mealCountBadge" class="px-3.5 py-1 rounded-full bg-obsidian text-limeBand font-num text-xs font-bold tnum">0件</span>
+            <button id="clearMealBtn" class="min-h-[42px] px-4 py-2 rounded-full bg-white text-obsidian hairline-ink text-xs font-black">食事をクリア</button>
+          </div>
+        </div>
+        <div id="mealList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4"></div>
+      </div>
+    </section>
+
+    <section class="w-full bg-limeBand text-obsidian lime-grid">
+      <div class="max-w-[1180px] mx-auto px-4 sm:px-6 py-9 grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+        <div class="bg-white rounded-card p-5 sm:p-6 hairline-strong min-w-0">
+          <div class="flex items-end justify-between gap-3 mb-4">
+            <div><span class="font-num text-[11px] font-bold tracking-[0.2em] text-muted uppercase block">DATABASE / QUICK ADD</span><h2 class="text-xl sm:text-2xl font-black mb-0">食品DBから追加</h2></div>
+            <span id="quickFoodCount" class="font-num text-xs font-bold text-muted shrink-0">0件</span>
+          </div>
+          <input id="resultFoodSearch" type="search" placeholder="食品名で検索..." aria-label="食品DBを検索" class="w-full min-h-[46px] px-4 py-2.5 rounded-full bg-paperBand text-obsidian text-sm font-bold hairline-ink mb-3">
+          <div id="resultFoodList" class="space-y-2"></div>
+          <p class="text-[11px] text-muted mt-3">数量を入力して追加。食品の登録・編集は「食品DB」から行えます。</p>
+        </div>
+
+        <div class="space-y-5 min-w-0">
+          <div class="bg-obsidian text-white rounded-card p-5 sm:p-6 hairline-light">
+            <span class="font-num text-[11px] font-bold tracking-[0.2em] text-limeBand uppercase block mb-1">QUICK ENTRY / 02</span>
+            <h2 class="text-xl sm:text-2xl font-black tracking-tight mb-4">DBにない食品を直接追加</h2>
+            <div class="grid grid-cols-2 gap-3 result-input-grid mb-3">
+              <label class="text-xs font-black text-limeBand m-0">食品名 *<input id="directName" type="text" placeholder="例：おにぎり" class="mt-1 w-full min-h-[44px] px-3 py-2 rounded-xl bg-white text-obsidian text-sm"></label>
+              <label class="text-xs font-black text-white m-0">量（任意）<input id="directAmount" type="text" placeholder="例：1個" class="mt-1 w-full min-h-[44px] px-3 py-2 rounded-xl bg-white text-obsidian text-sm"></label>
+            </div>
+            <div class="grid grid-cols-4 gap-2 nutrient-grid mb-4">
+              <label class="text-[11px] font-bold text-white m-0">C 炭水化物<input id="directCarbs" type="number" min="0" step="any" inputmode="decimal" placeholder="g" class="mt-1 w-full min-h-[42px] px-2 py-2 rounded-xl bg-white text-obsidian text-sm"></label>
+              <label class="text-[11px] font-bold text-white m-0">P タンパク質<input id="directProtein" type="number" min="0" step="any" inputmode="decimal" placeholder="g" class="mt-1 w-full min-h-[42px] px-2 py-2 rounded-xl bg-white text-obsidian text-sm"></label>
+              <label class="text-[11px] font-bold text-white m-0">F 脂質<input id="directFat" type="number" min="0" step="any" inputmode="decimal" placeholder="g" class="mt-1 w-full min-h-[42px] px-2 py-2 rounded-xl bg-white text-obsidian text-sm"></label>
+              <label class="text-[11px] font-bold text-white m-0">価格 (円)<input id="directPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="任意" class="mt-1 w-full min-h-[42px] px-2 py-2 rounded-xl bg-white text-obsidian text-sm"></label>
+            </div>
+            <button id="directAddBtn" class="w-full min-h-[48px] rounded-full bg-limeBand text-obsidian font-black text-sm">＋ 今回の食事に追加</button>
+          </div>
+
+          <div class="bg-white text-obsidian rounded-card p-5 sm:p-6 hairline-strong">
+            <span class="font-num text-[11px] font-bold tracking-[0.2em] text-cobalt uppercase block mb-1">SMART MIX / 03</span>
+            <h2 class="text-xl sm:text-2xl font-black tracking-tight mb-1">おすすめの食事</h2>
+            <p class="text-xs font-medium text-muted mb-4">食品DBから目標に近い組み合わせを提案します。</p>
+            <div class="grid grid-cols-3 gap-2 mb-3">
+              <label class="text-[11px] font-black text-obsidian m-0">目標 kcal<input id="recKcal" type="number" min="1" value="600" class="mt-1 w-full min-h-[42px] px-2 py-2 rounded-xl bg-paperBand text-obsidian text-sm hairline-ink"></label>
+              <label class="text-[11px] font-black text-obsidian m-0">P目標 (g)<input id="recProtein" type="number" min="0" value="20" class="mt-1 w-full min-h-[42px] px-2 py-2 rounded-xl bg-paperBand text-obsidian text-sm hairline-ink"></label>
+              <label class="text-[11px] font-black text-obsidian m-0">予算 (円)<input id="recBudget" type="number" min="0" placeholder="任意" class="mt-1 w-full min-h-[42px] px-2 py-2 rounded-xl bg-paperBand text-obsidian text-sm hairline-ink"></label>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="recCheapBtn" class="min-h-[44px] rounded-full bg-signal text-white font-black text-xs">最安値で提案</button>
+              <button id="recRandomBtn" class="min-h-[44px] rounded-full bg-cobalt text-white font-black text-xs">ランダム提案 ↻</button>
+            </div>
+            <div id="recResult" class="mt-4 hidden"></div>
+          </div>
+        </div>
+      </div>
+    </section>
   </section>
 
   <!-- TAB 4: 日別記録 -->
@@ -651,7 +568,7 @@
             foods.push(...added);
             $("shareStatus").textContent = `${added.length}件追加（${incoming.length - added.length}件スキップ）。`;
           }
-          persist(); renderDb();
+          persist(); renderDb(); renderQuickFoods();
         } catch { $("shareStatus").textContent = "読み込めませんでした。JSON形式を確認してください。"; }
       };
       reader.readAsText(file);
@@ -707,41 +624,21 @@
       const fat = Number(prompt("脂質 (g)", f.values[2]));
       if (!name.trim() || !amount || [price, c, p, fat].some(n => !Number.isFinite(n) || n < 0)) return showToast("入力内容を確認してください");
       f.name = name.trim(); f.amount = amount; f.unit = unit.trim() || "g"; f.price = price; f.values = [c, p, fat];
-      persist(); renderDb(); showToast("食品を更新しました");
+      persist(); renderDb(); renderQuickFoods(); showToast("食品を更新しました");
     }
 
     function removeFood(id) {
       if (!confirm("この食品をDBから削除しますか？")) return;
       foods = foods.filter(f => f.id !== id);
-      persist(); renderDb(); showToast("食品を削除しました");
+      persist(); renderDb(); renderQuickFoods(); showToast("食品を削除しました");
     }
 
     function renderCalc() {
-      const t = mealTotals(meals);
-      const eC = t.carbs * 4, eP = t.protein * 4, eF = t.fat * 9;
-      const pC = t.kcal > 0 ? Math.round((eC / t.kcal) * 100) : 0;
-      const pP = t.kcal > 0 ? Math.round((eP / t.kcal) * 100) : 0;
-      const pF = t.kcal > 0 ? Math.max(0, 100 - pC - pP) : 0;
-
-      $("heroKcal").textContent = t.kcal.toLocaleString("ja-JP");
-      $("heroMealCount").textContent = `${meals.length} ITEMS`;
-      $("heroPrice").textContent = t.price === null ? "—" : `${Math.round(t.price).toLocaleString("ja-JP")}円`;
-      $("cardCarbs").textContent = `${t.carbs.toFixed(1)} g`;
-      $("cardProtein").textContent = `${t.protein.toFixed(1)} g`;
-      $("cardFat").textContent = `${t.fat.toFixed(1)} g`;
-      $("cardCarbsKcal").textContent = `${clean(eC)} kcal`;
-      $("cardProteinKcal").textContent = `${clean(eP)} kcal`;
-      $("cardFatKcal").textContent = `${clean(eF)} kcal`;
-      $("heroPfcText").textContent = `C ${pC}% · P ${pP}% · F ${pF}%`;
-      $("stripC").style.width = `${t.kcal > 0 ? pC : 33.3}%`;
-      $("stripP").style.width = `${t.kcal > 0 ? pP : 33.3}%`;
-      $("stripF").style.width = `${t.kcal > 0 ? pF : 33.4}%`;
       $("mealCountBadge").textContent = `${meals.length}件`;
-
       const list = $("mealList");
       list.replaceChildren();
       if (!meals.length) {
-        list.innerHTML = `<div class="col-span-full bg-white rounded-card p-10 hairline-ink text-center"><p class="text-base font-black">まだ食品が追加されていません</p><p class="text-xs text-muted mt-1">食品DBまたは下の直接追加から登録してください。</p></div>`;
+        list.innerHTML = `<div class="col-span-full bg-white rounded-card p-8 hairline-ink text-center"><p class="text-base font-black">まだ食品が追加されていません</p><p class="text-xs text-muted mt-1">上の食品DB検索、または直接入力から追加できます。</p></div>`;
         return;
       }
       meals.forEach(m => {
@@ -750,30 +647,65 @@
         const amountLabel = m.amountText || (m.amount === null ? "量未登録" : `${m.amount}${m.unit || "g"}`);
         const priceLabel = m.price === null ? "価格未登録" : `${clean(m.price)}円`;
         const card = document.createElement("article");
-        card.className = "bg-white rounded-card p-5 hairline-ink flex flex-col justify-between gap-4 shadow-sm";
-        card.innerHTML = `
-          <div>
-            <div class="flex items-start justify-between gap-3">
-              <h3 class="text-[19px] font-black text-obsidian leading-tight">${m.name}</h3>
-              <div class="text-right shrink-0"><strong class="font-num text-[26px] font-bold tnum block leading-none">${kcal}</strong><span class="font-num text-[10px] font-bold text-muted">kcal</span></div>
-            </div>
-            <div class="flex flex-wrap gap-2 mt-2.5">
-              <span class="px-2.5 py-1 rounded-full bg-paperBand text-xs font-bold hairline-ink tnum">${amountLabel}</span>
-              <span class="px-2.5 py-1 rounded-full bg-obsidian text-limeBand text-xs font-bold tnum">${priceLabel}</span>
-            </div>
-          </div>
-          <div class="grid grid-cols-3 gap-2">
-            <div class="bg-paperBand rounded-xl p-2 flex flex-col items-center gap-1 border border-obsidian/10"><span class="pfc-badge pfc-c w-6 h-6 rounded-lg text-xs">C</span><strong class="font-num text-sm font-bold tnum">${clean(c)}g</strong></div>
-            <div class="bg-paperBand rounded-xl p-2 flex flex-col items-center gap-1 border border-obsidian/10"><span class="pfc-badge pfc-p w-6 h-6 rounded-lg text-xs">P</span><strong class="font-num text-sm font-bold tnum">${clean(p)}g</strong></div>
-            <div class="bg-paperBand rounded-xl p-2 flex flex-col items-center gap-1 border border-obsidian/10"><span class="pfc-badge pfc-f w-6 h-6 rounded-lg text-xs">F</span><strong class="font-num text-sm font-bold tnum">${clean(f)}g</strong></div>
-          </div>
-          <button class="del-btn min-h-[38px] px-3.5 rounded-full text-xs font-black text-muted hover:bg-signal hover:text-white transition self-end">削除</button>
-        `;
-        card.querySelector(".del-btn").addEventListener("click", () => {
+        card.className = "bg-white rounded-card p-4 hairline-ink flex flex-col justify-between gap-3 shadow-sm min-w-0";
+        const top = document.createElement("div");
+        top.className = "flex items-start justify-between gap-2 min-w-0";
+        const title = document.createElement("h3");
+        title.className = "text-base font-black text-obsidian leading-tight min-w-0 break-words";
+        title.textContent = m.name;
+        const energy = document.createElement("strong");
+        energy.className = "font-num text-xl font-bold tnum shrink-0 whitespace-nowrap fit-number";
+        energy.textContent = `${kcal} kcal`;
+        top.append(title, energy);
+        const meta = document.createElement("p");
+        meta.className = "text-xs text-muted";
+        meta.textContent = `${amountLabel} ・ ${priceLabel}`;
+        const macros = document.createElement("div");
+        macros.className = "grid grid-cols-3 gap-2";
+        [["C",c,"bg-signal text-white"],["P",p,"bg-cobalt text-white"],["F",f,"bg-limeBand text-obsidian"]].forEach(([tag,value,color])=>{
+          const cell=document.createElement("div");cell.className=`${color} rounded-xl px-2 py-2 text-center min-w-0`;
+          const label=document.createElement("span");label.className="block text-[10px] font-black";label.textContent=tag;
+          const val=document.createElement("strong");val.className="block font-num text-xs sm:text-sm font-bold tnum break-all";val.textContent=`${clean(value)}g`;
+          cell.append(label,val);macros.append(cell);
+        });
+        const del = document.createElement("button");
+        del.className = "min-h-[36px] self-end px-4 rounded-full text-xs font-black text-muted bg-paperBand";
+        del.textContent = "削除";
+        del.addEventListener("click", () => {
           meals = meals.filter(x => x.id !== m.id);
           persist(); renderAll(); showToast(`${m.name}を削除しました`);
         });
-        list.append(card);
+        card.append(top,meta,macros,del);list.append(card);
+      });
+    }
+
+    function renderQuickFoods() {
+      const host = $("resultFoodList");
+      const q = $("resultFoodSearch").value.trim().toLocaleLowerCase();
+      const found = foods.filter(f => f.name.toLocaleLowerCase().includes(q));
+      $("quickFoodCount").textContent = `${found.length} / ${foods.length}件`;
+      host.replaceChildren();
+      if (!found.length) {
+        const empty = document.createElement("p");
+        empty.className = "text-sm text-muted text-center py-7";
+        empty.textContent = foods.length ? "該当する食品がありません" : "食品DBに食品を登録してください";
+        host.append(empty); return;
+      }
+      found.forEach(f => {
+        const card = document.createElement("div");
+        card.className = "grid grid-cols-[minmax(0,1fr)_88px] gap-2 items-center border-b border-obsidian/10 py-2.5";
+        const info = document.createElement("div"); info.className = "min-w-0";
+        const name = document.createElement("strong"); name.className = "block text-sm font-black truncate"; name.textContent = f.name;
+        const kcal = calcKcal(...(f.values || [0,0,0]));
+        const meta = document.createElement("span"); meta.className = "block text-[11px] text-muted";
+        meta.textContent = `${f.amount}${f.unit || "g"} ・ ${Math.round(Number(f.price)||0)}円 ・ ${kcal} kcal / 基準量`;
+        info.append(name,meta);
+        const action = document.createElement("div"); action.className = "flex flex-col gap-1";
+        const amount = document.createElement("input"); amount.type="number";amount.min="0.001";amount.step="any";amount.inputMode="decimal";amount.value=f.amount;amount.setAttribute("aria-label",`${f.name}の追加量`);
+        amount.className="w-full min-h-[34px] px-2 py-1 rounded-lg bg-paperBand hairline-ink text-xs font-num font-bold";
+        const add = document.createElement("button"); add.type="button";add.className="min-h-[34px] rounded-lg bg-obsidian text-limeBand text-xs font-black";add.textContent="＋ 追加";
+        add.addEventListener("click",()=>{const n=Number(amount.value);if(!Number.isFinite(n)||n<=0)return showToast("追加量を確認してください");addFoodToMeals(f,n);});
+        action.append(amount,add);card.append(info,action);host.append(card);
       });
     }
 
@@ -825,6 +757,27 @@
         list.append(card);
       });
     }
+
+
+    function fitResponsiveNumbers() {
+      document.querySelectorAll(".fit-number").forEach(el => {
+        el.style.fontSize = "";
+        const parent = el.parentElement;
+        if (!parent) return;
+        const available = Math.max(18, parent.clientWidth - 10);
+        let size = parseFloat(getComputedStyle(el).fontSize) || 16;
+        const minSize = 12;
+        while (el.scrollWidth > available && size > minSize) {
+          size -= 1;
+          el.style.fontSize = `${size}px`;
+        }
+      });
+    }
+    let fitResizeTimer;
+    window.addEventListener("resize", () => {
+      clearTimeout(fitResizeTimer);
+      fitResizeTimer = setTimeout(fitResponsiveNumbers, 80);
+    });
 
     function renderResults() {
       const t = mealTotals(meals);
@@ -879,7 +832,7 @@
         <div>
           <div class="flex items-center justify-between text-sm font-black mb-2 tnum">
             <span class="flex items-center gap-2"><span class="pfc-badge ${m.badge} w-6 h-6 rounded-lg text-xs">${m.init}</span>${m.label}</span>
-            <span class="font-num text-lg font-bold">${m.val.toFixed(1)} g</span>
+            <span class="font-num text-lg font-bold fit-number">${m.val.toFixed(1)} g</span>
           </div>
           <div class="w-full h-5 rounded-full bg-paperBand overflow-hidden border border-obsidian/15">
             <div class="h-full rounded-full" style="width:${(m.val / maxMacro) * 100}%; background:${m.color}"></div>
@@ -896,13 +849,14 @@
           <div class="flex-1 h-4 rounded-full bg-paperBand overflow-hidden border border-obsidian/15">
             <div class="h-full rounded-full ${i === 0 ? "bg-signal" : "bg-obsidian"}" style="width:${(r.kcal / maxKcal) * 100}%"></div>
           </div>
-          <strong class="font-num text-base font-bold w-20 text-right tnum">${r.kcal} kcal</strong>
+          <strong class="font-num text-base font-bold w-20 text-right tnum fit-number">${r.kcal} kcal</strong>
         </div>
       `).join("") : `<p class="text-sm font-bold text-muted text-center py-4">食品を追加するとグラフが表示されます</p>`;
 
       const priceStr = t.price === null ? "—" : `${Math.round(t.price).toLocaleString("ja-JP")}円`;
       const avgStr = meals.length ? `${clean(t.kcal / meals.length)} kcal` : "—";
       $("resPriceAvg").textContent = `${priceStr} / ${avgStr}`;
+      fitResponsiveNumbers();
     }
 
     function dailyTotals(day) {
@@ -1035,7 +989,7 @@
         <div class="bg-obsidian text-white rounded-sub p-4 space-y-3">
           <div class="flex items-center justify-between gap-2">
             <span class="px-2.5 py-0.5 rounded-full bg-signal text-white font-num text-[10px] font-bold">${mode === "cheapest" ? "最安値案" : "ランダム案"}</span>
-            <strong class="font-num text-base font-bold text-limeBand tnum">${chosen.kcal} kcal / ${Math.round(chosen.cost)}円</strong>
+            <strong class="font-num text-sm sm:text-base font-bold text-limeBand tnum text-right break-words">${chosen.kcal} kcal / ${Math.round(chosen.cost)}円</strong>
           </div>
           <ul class="space-y-1 text-xs font-bold">${chosen.items.map(x => `<li class="flex justify-between"><span>${x.food.name} ×${x.servings}</span><span class="text-limeBand">P ${x.values[1]}g</span></li>`).join("")}</ul>
           <button id="applyRecBtn" class="w-full min-h-[42px] rounded-full bg-limeBand text-obsidian font-black text-xs">この組み合わせを追加 ＋</button>
@@ -1047,7 +1001,6 @@
     }
 
     document.querySelectorAll(".tab-btn").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
-    $("goToDbBtn").addEventListener("click", () => switchTab("dbPage"));
     $("clearMealBtn").addEventListener("click", () => {
       if (!meals.length || !confirm("今回の食事をクリアしますか？")) return;
       meals = []; persist(); renderAll(); showToast("クリアしました");
@@ -1055,9 +1008,13 @@
     $("directAddBtn").addEventListener("click", () => {
       const name = $("directName").value.trim();
       if (!name) return showToast("食品名を入力してください");
-      const v = ["directCarbs", "directProtein", "directFat"].map(id => Number($(id).value) || 0);
+      const nutrientFields = ["directCarbs", "directProtein", "directFat"];
+      const v = nutrientFields.map(id => $(id).value.trim() === "" ? 0 : Number($(id).value));
       const priceText = $("directPrice").value.trim();
-      meals.push({ id: uid(), foodId: null, name, amount: null, amountText: $("directAmount").value.trim(), unit: "", price: priceText === "" ? null : Number(priceText), values: v });
+      const price = priceText === "" ? null : Number(priceText);
+      if (v.some(n => !Number.isFinite(n) || n < 0)) return showToast("栄養素は0以上の数値で入力してください");
+      if (price !== null && (!Number.isFinite(price) || price < 0)) return showToast("価格は0以上で入力してください");
+      meals.push({ id: uid(), foodId: null, name, amount: null, amountText: $("directAmount").value.trim(), unit: "", price, values: v });
       ["directName", "directAmount", "directCarbs", "directProtein", "directFat", "directPrice"].forEach(id => $(id).value = "");
       persist(); renderAll(); showToast(`${name}を追加しました`);
     });
@@ -1070,9 +1027,10 @@
       if (!name || !amount || amount <= 0) return showToast("食品名と基準量を確認してください");
       foods.push({ id: uid(), name, amount, unit, price, values: v });
       ["dbNameInput", "dbAmountInput", "dbUnitInput", "dbPriceInput", "dbCarbsInput", "dbProteinInput", "dbFatInput"].forEach(id => $(id).value = "");
-      persist(); renderDb(); showToast(`${name}を登録しました`);
+      persist(); renderDb(); renderQuickFoods(); showToast(`${name}を登録しました`);
     });
     $("dbSearch").addEventListener("input", renderDb);
+    $("resultFoodSearch").addEventListener("input", renderQuickFoods);
     $("recCheapBtn").addEventListener("click", () => recommendMeal("cheapest"));
     $("recRandomBtn").addEventListener("click", () => recommendMeal("random"));
     $("historyMetric").addEventListener("change", renderHistory);
@@ -1093,12 +1051,13 @@
     $("importBackupBtn").addEventListener("click", () => $("backupImportFile").click());
     $("backupImportFile").addEventListener("change", () => { if ($("backupImportFile").files?.[0]) importBackup($("backupImportFile").files[0]); $("backupImportFile").value = ""; });
 
-    function renderAll() { renderCalc(); renderDb(); renderResults(); renderHistory(); }
+    function renderAll() { renderCalc(); renderDb(); renderQuickFoods(); renderResults(); renderHistory(); }
     $("recordDate").value = todayLocal();
     renderAll();
+    requestAnimationFrame(fitResponsiveNumbers);
 
     if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=12", { updateViaCache: "none" }).catch(console.error));
+      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=13", { updateViaCache: "none" }).catch(console.error));
     }
   </script>
 </body>
